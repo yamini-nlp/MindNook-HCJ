@@ -28,5 +28,5 @@ window.MindNookLSTM = (function () {
     };
   }
 
-  return { callTemporalLSTM };
+  return { callTemporalLSTM, MODEL_TRAINED: false };
 })();
