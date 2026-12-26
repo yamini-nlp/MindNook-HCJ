@@ -213,38 +213,34 @@ function drawDonut(pos,neg,neu){
     document.getElementById('tone-neu-n').innerText=neu;
 }
 
-async function callAI(promptText){
+async function callAI(mode,jtext,mistakeCount){
     const r=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
         method:'POST',
         headers:{'Content-Type':'application/json','Authorization':window.__authHeader||'Bearer '+ANON},
-        body:JSON.stringify({text:promptText,mode:'chat'})
+        body:JSON.stringify({text:jtext,mode,mistake_count:mistakeCount})
     });
     const raw=await r.json();
     const replyText=(raw.reply||'').replace(/```json|```/g,'').trim();
     try{return JSON.parse(replyText);}catch{return{};}
 }
-
 async function fetchGrammarMistakes(jtext,mistakeCount){
     try{
-        const d=await callAI(`You are a precise grammar checker. Read this journal entry and identify the ACTUAL mistakes present in it.\n\nEntry: "${jtext.substring(0,800)}"\n\nList up to ${Math.min(mistakeCount||5,8)} specific mistakes. Each must be text that ACTUALLY APPEARS in the entry.\nReturn ONLY valid JSON: {"mistakes": [{"wrong": "wrong text from entry", "correct": "corrected version", "type": "spelling|grammar|punctuation"}]}\nIf genuinely no mistakes: {"mistakes": []}`);
+        const d=await callAI('grammar',jtext,mistakeCount);
         return d.mistakes||[];
     }catch{return[];}
 }
-
 async function fetchVocabEnrichment(jtext){
     try{
-        const d=await callAI(`You are a vocabulary coach. Read this journal entry carefully and pick 5-7 ordinary or weak words that the writer ACTUALLY USED. Suggest a stronger, more precise replacement for each.\n\nEntry: "${jtext.substring(0,600)}"\n\nReturn ONLY valid JSON: {"pairs": [{"used": "word from entry", "better": "stronger replacement"}]}`);
+        const d=await callAI('vocabulary',jtext);
         return d.pairs||[];
     }catch{return[];}
 }
-
 async function fetchExpressionEnrichment(jtext){
     try{
-        const d=await callAI(`You are a writing coach. Carefully read this journal entry and identify 6-8 phrases or expressions the writer ACTUALLY WROTE that could be made more vivid and powerful.\n\nEntry: "${jtext.substring(0,700)}"\n\nFor each phrase they actually used, provide a stronger version that fits the same meaning and context.\nReturn ONLY valid JSON: {"expressions": [{"weak": "phrase from entry", "strong": "stronger version"}]}`);
+        const d=await callAI('expressions',jtext);
         return d.expressions||[];
     }catch{return[];}
 }
-
 async function init(){
     const raw=localStorage.getItem('latestAnalysis');
     const jtext=localStorage.getItem('latestJournalText')||'';
