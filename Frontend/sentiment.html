@@ -249,36 +249,16 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="env.js"></script>
 <script src="auth.js"></script>
+<script src="sentiment_lexicon.js"></script>
 <script src="crisis_screen.js"></script>
 <script src="crisis_banner.js"></script>
 <script>
 const SUPABASE_URL=window._env.SUPABASE_URL;
 const ANON=window._env.SUPABASE_ANON_KEY;
 
-const POS=new Set(['happy','happiness','joy','joyful','glad','grateful','gratitude','thankful','love','loved','loving','hopeful','hope','peace','peaceful','calm','content','contented','proud','pride','excited','excitement','inspired','inspiration','motivated','motivation','amazing','wonderful','fantastic','great','good','excellent','beautiful','blessed','cheerful','delight','delighted','energised','energized','enthusiastic','optimistic','pleased','positive','radiant','refreshed','satisfied','uplifted','warm','bright','elated','ecstatic','confident','empowered','fulfilled','lively','playful','serene','sunny','thrilled','victorious','vibrant','alive','appreciative','brave','caring','charmed','creative','eager','free','generous','gentle','glowing','graceful','healing','honest','imaginative','kind','light','mindful','nurturing','open','patient','receptive','resilient','safe','strong','tender','trusting','whole','wise','fun','laugh','smile','smiling','enjoy','enjoyed','enjoying','celebrate','celebration','achievement','accomplish','accomplished','success','successful','progress','grow','growth','adventure']);
-const NEG=new Set(['sad','sadness','angry','anger','tired','tiredness','stress','stressed','worry','worried','fear','fearful','lonely','loneliness','hurt','pain','painful','lost','dark','difficult','struggle','struggling','hopeless','anxious','anxiety','frustrated','frustration','overwhelmed','exhausted','exhaustion','upset','depressed','depression','nervous','scared','terrible','awful','horrible','miserable','disappointed','disappointment','annoyed','confused','helpless','weak','broken','cry','crying','tears','grief','grieving','regret','regretful','shame','ashamed','guilt','guilty','hate','hatred','bored','boredom','burned','burnout','chaos','chaotic','cruel','defeated','desperate','doubt','dread','dull','empty','fail','failure','gloomy','heavy','hollow','ignored','insecure','irritated','jealous','meaningless','numb','panicked','paralysed','paralyzed','powerless','rejection','resentment','restless','shattered','silent','sorrow','stuck','suffering','tense','tension','tragic','trapped','troubled','uncertain','uncomfortable','unfair','unhappy','unloved','unworthy','useless','vulnerable','worthless','wrong','mistake','mistakes','hard','bad','worse','worst','never','cannot','alone','miss','missing','confused']);
-const NEGATION=new Set(['not','never','no','without','hardly','barely','scarcely','neither','nor','cannot','cant',"can't","won't","don't","doesn't","didn't","isn't","aren't","wasn't","weren't"]);
 
-function tokenise(t){return t.toLowerCase().replace(/['']/g,'').replace(/[^a-z\s]/g,' ').split(/\s+/).filter(w=>w.length>2);}
 
-function countTone(text){
-    const words=tokenise(text);let pos=0,neg=0;
-    const posFound=[],negFound=[];
-    words.forEach((w,i)=>{
-        const negated=words.slice(Math.max(0,i-3),i).some(pw=>NEGATION.has(pw));
-        const forms=[w,w.replace(/ing$/,''),w.replace(/ed$/,''),w.replace(/ly$/,''),w.replace(/ness$/,''),w.replace(/ful$/,''),w.replace(/less$/,''),w.replace(/s$/,'')];
-        const isPos=forms.some(x=>POS.has(x));
-        const isNeg=forms.some(x=>NEG.has(x));
-        if(!negated){
-            if(isPos){pos++;posFound.push(w);}
-            else if(isNeg){neg++;negFound.push(w);}
-        } else {
-            if(isPos){neg++;negFound.push(w);}
-            else if(isNeg){pos++;posFound.push(w);}
-        }
-    });
-    return{pos,neg,neu:Math.max(0,words.length-pos-neg),total:words.length,posFound:[...new Set(posFound)].slice(0,6),negFound:[...new Set(negFound)].slice(0,6)};
-}
+const {countTone,tokenise}=window.MindNookSentiment;
 
 function setBar(fid,vid,pcid,count,total){
     document.getElementById(vid).innerText=count;
