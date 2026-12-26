@@ -34,6 +34,13 @@
     removeItem: function (name) {
       var key = scopedKey(name);
       if (key) localStorage.removeItem(key);
+    },
+    clearUser: function () {
+      var prefix = scopedKey('');
+      if (!prefix) return;
+      Object.keys(localStorage)
+        .filter(function (key) { return key.indexOf(prefix) === 0; })
+        .forEach(function (key) { localStorage.removeItem(key); });
     }
   };
 
