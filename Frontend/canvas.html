@@ -2,12 +2,13 @@
 <html lang="en" class="mn-auth-pending">
 <head>
     <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://www.transparenttextures.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/x-icon" href="./images/mindnook-logo.ico">
-    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/quill@1.3.6/dist/quill.snow.css" integrity="sha384-07UbSXbd8HpaOfxZsiO6Y8H1HTX6v0J96b5qP6PKSpYEuSZSYD4GFFHlLRjvjVrL" crossorigin="anonymous" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
     <link href="explanation_panel.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
     <script src="env.js"></script>
     <script src="auth.js"></script>
     <script src="app.js"></script>
@@ -293,7 +294,7 @@
         </div>
     </div>
 
-    <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/quill@1.3.6/dist/quill.js" integrity="sha384-0zm5QqnR2gL4GY5AwreU3xp5AEGWqkdbamrRLeXwWwepp4JqmPRawLJFD8Cm802W" crossorigin="anonymous"></script>
     <script>
         const SUPABASE_URL=window._env.SUPABASE_URL;
         const SUPABASE_ANON_KEY=window._env.SUPABASE_ANON_KEY;
@@ -384,7 +385,7 @@
 
         function readDraft(){
             try{
-                const raw=localStorage.getItem(DRAFT_KEY);
+                const raw=mnStore.getItem(DRAFT_KEY);
                 if(!raw)return null;
                 const draft=JSON.parse(raw);
                 if(!draft||!draft.text||draft.text.trim().length<5)return null;
@@ -395,16 +396,16 @@
         function saveDraft(){
             if(!quill||!selectedTemplate)return;
             const text=quill.getText().trim();
-            if(text.length<5){localStorage.removeItem(DRAFT_KEY);return;}
+            if(text.length<5){mnStore.removeItem(DRAFT_KEY);return;}
             const draft={
                 text:text,
-                html:quill.root.innerHTML,
+                delta:quill.getContents(),
                 templateId:selectedTemplate.id,
                 templateName:selectedTemplate.name,
                 savedAt:Date.now()
             };
             try{
-                localStorage.setItem(DRAFT_KEY,JSON.stringify(draft));
+                mnStore.setItem(DRAFT_KEY,JSON.stringify(draft));
                 const indicator=document.getElementById('autosave-indicator');
                 const label=document.getElementById('autosave-text');
                 if(indicator&&label){
@@ -415,7 +416,7 @@
         }
 
         function clearDraft(){
-            localStorage.removeItem(DRAFT_KEY);
+            mnStore.removeItem(DRAFT_KEY);
             hasUnsavedProgress=false;
         }
 
@@ -477,7 +478,7 @@
                         if(templates[i].id===selectedTemplate.id){el.classList.add('active');el.setAttribute('aria-pressed','true');}
                     });
                     launchEditor();
-                    quill.root.innerHTML=existingDraft.html;
+                    quill.setContents(existingDraft.delta||[{insert:existingDraft.text}]);
                     updateWordCount();
                     hasUnsavedProgress=true;
                     showToast('Draft restored.');
@@ -533,8 +534,8 @@
                 editorView.style.display='block';
                 editorView.className=`editor-view theme-${selectedTemplate.id}`;
                 document.getElementById('badge').innerText=`${selectedTemplate.icon} ${selectedTemplate.name}`;
-                localStorage.setItem('mindnook_canvas_name',selectedTemplate.name);
-                localStorage.setItem('mindnook_canvas_id',selectedTemplate.id);
+                mnStore.setItem('mindnook_canvas_name',selectedTemplate.name);
+                mnStore.setItem('mindnook_canvas_id',selectedTemplate.id);
                 setTimeout(()=>quill.focus(),50);
             }
 
@@ -568,7 +569,7 @@
                 saveBtn.innerText='Analyzing…';
                 saveBtn.disabled=true;
                 const htmlContent=quill.root.innerHTML;
-                localStorage.setItem('latestJournalText',textContent);
+                mnStore.setItem('latestJournalText',textContent);
 
                 const{data:{session}}=await supabaseClient.auth.getSession();
                 if(!session){showToast('Session expired. Please sign in again.',{warn:true});setTimeout(()=>{window.location.href='login.html';},1200);return;}
@@ -641,13 +642,13 @@
                         }
 
                         if(pragmatic&&temporalTrend&&goalAlignment){
-                            const cfpW=parseFloat(localStorage.getItem('mindnook_cfp')||'0.4');
-                            const cfnW=parseFloat(localStorage.getItem('mindnook_cfn')||'0.6');
-                            const wTask=parseFloat(localStorage.getItem('mindnook_w_task')||'0.4');
-                            const wSafety=parseFloat(localStorage.getItem('mindnook_w_safety')||'0.35');
-                            const lambdaPrivacy=parseFloat(localStorage.getItem('mindnook_lambda_privacy')||'0.15');
-                            const lambdaAutonomy=parseFloat(localStorage.getItem('mindnook_lambda_autonomy')||'0.10');
-                            const autonomyPref=parseFloat(localStorage.getItem('mindnook_autonomy_pref')||'0.5');
+                            const cfpW=parseFloat(mnStore.getItem('mindnook_cfp')||'0.4');
+                            const cfnW=parseFloat(mnStore.getItem('mindnook_cfn')||'0.6');
+                            const wTask=parseFloat(mnStore.getItem('mindnook_w_task')||'0.4');
+                            const wSafety=parseFloat(mnStore.getItem('mindnook_w_safety')||'0.35');
+                            const lambdaPrivacy=parseFloat(mnStore.getItem('mindnook_lambda_privacy')||'0.15');
+                            const lambdaAutonomy=parseFloat(mnStore.getItem('mindnook_lambda_autonomy')||'0.10');
+                            const autonomyPref=parseFloat(mnStore.getItem('mindnook_autonomy_pref')||'0.5');
                             utilityScore=window.MindNookBaseline.buildUtilityScore(
                                 {sentiment:analysis.sentiment,positiveWordCount:analysis.positiveWordCount,negativeWordCount:analysis.negativeWordCount},
                                 pragmatic,temporalTrend,goalAlignment,
@@ -663,7 +664,7 @@
                     console.warn('Layer computation failed (non-fatal):',layerErr.message);
                 }
 
-                localStorage.setItem('latestAnalysis',JSON.stringify(analysis));
+                mnStore.setItem('latestAnalysis',JSON.stringify(analysis));
 
                 let savedEntryId=null;
                 try{
@@ -702,11 +703,9 @@
                     const{data,error}=await supabaseClient.from('journal_entries').insert([insertPayload]).select();
                     if(!error&&data&&data[0]){
                         savedEntryId=data[0].id;
-                        localStorage.setItem('mindnook_last_entry_id',savedEntryId);
+                        mnStore.setItem('mindnook_last_entry_id',savedEntryId);
                         try{
-                            const storedGoals=JSON.parse(localStorage.getItem('mindnook_goals')||'[]');
                             const muUser=analysis.sentimentBaseline?.muUser||null;
-                            const tauGoal=window.MindNookBaseline?window.MindNookBaseline.getTauGoal():0.6;
                             if(consent.temporal&&consent.sentiment){
                             fetch(`${SUPABASE_URL}/functions/v1/temporal-lstm`,{
                                 method:'POST',
@@ -720,19 +719,11 @@
                                     headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
                                     body:JSON.stringify({
                                         type:'combined',content:textContent,sentiment:analysis.sentiment,
-                                        sentiment_score:analysis.sentimentScore||50,goals:storedGoals,
+                                        sentiment_score:analysis.sentimentScore||50,
                                         entry_id:savedEntryId,trend_direction:temporalTrend?.direction||'neutral',
                                         trend_label:temporalTrend?.label||'stable',trend_slope:temporalTrend?.slope||0,
-                                        cfp_weight:parseFloat(localStorage.getItem('mindnook_cfp')||'0.4'),
-                                        cfn_weight:parseFloat(localStorage.getItem('mindnook_cfn')||'0.6'),
-                                        w_task:parseFloat(localStorage.getItem('mindnook_w_task')||'0.4'),
-                                        w_safety:parseFloat(localStorage.getItem('mindnook_w_safety')||'0.35'),
-                                        lambda_privacy:parseFloat(localStorage.getItem('mindnook_lambda_privacy')||'0.15'),
-                                        lambda_autonomy:parseFloat(localStorage.getItem('mindnook_lambda_autonomy')||'0.10'),
-                                        autonomy_preference:parseFloat(localStorage.getItem('mindnook_autonomy_pref')||'0.5'),
                                         positive_word_count:analysis.positiveWordCount||0,
-                                        negative_word_count:analysis.negativeWordCount||0,mu_user:muUser,
-                                        tau_goal:tauGoal
+                                        negative_word_count:analysis.negativeWordCount||0,mu_user:muUser
                                     })
                                 });
                                 if(r.ok){
@@ -742,7 +733,7 @@
                                     if(enriched.layer5_action?.breakdown)analysis.utilityScoreBreakdown=enriched.layer5_action.breakdown;
                                     if(enriched.pragmatic)pragmatic=enriched.pragmatic;
                                     if(enriched.layer5_action)utilityScore=enriched.layer5_action;
-                                    localStorage.setItem('latestAnalysis',JSON.stringify(analysis));
+                                    mnStore.setItem('latestAnalysis',JSON.stringify(analysis));
                                     const lowConfidenceGoal=enriched.goal?.lowConfidenceGoal;
                                     if(lowConfidenceGoal&&window.MindNookGoalClarification){
                                         await window.MindNookGoalClarification.renderClarificationPrompt(lowConfidenceGoal,{
@@ -757,8 +748,8 @@
                     console.warn('DB insert failed (non-fatal):',dbErr.message);
                 }
 
-                localStorage.setItem('mindnook_last_entry_content',textContent);
-                localStorage.setItem('mindnook_last_entry_sentiment',analysis.sentiment);
+                mnStore.setItem('mindnook_last_entry_content',textContent);
+                mnStore.setItem('mindnook_last_entry_sentiment',analysis.sentiment);
                 clearDraft();
 
                 showPostSaveExplanation({
@@ -831,10 +822,10 @@
             const safetyLow=l5.breakdown&&l5.breakdown.safety!=null&&l5.breakdown.safety<0.4;
             if(!decliningPattern||!safetyLow)return;
             const throttleKey=`mindnook_pattern_escalation_${session.user.id}`;
-            const last=parseInt(localStorage.getItem(throttleKey)||'0');
+            const last=parseInt(mnStore.getItem(throttleKey)||'0');
             const now=Date.now();
             if(now-last<14*86400000)return;
-            localStorage.setItem(throttleKey,String(now));
+            mnStore.setItem(throttleKey,String(now));
             try{await supabaseClient.from('escalation_events').insert([{user_id:session.user.id,type:'pattern',confidence:null,acknowledged:false}]);}catch(e){}
             patternPending=true;
         }
@@ -843,6 +834,7 @@
             const{data:{session}}=await supabaseClient.auth.getSession();
             if(!session){window.location.href='login.html';return;}
             window.__session=session;
+            window.__user=session.user;
             if(window.MindNookBaseline){
                 try{await window.MindNookBaseline.loadConsentScopes(supabaseClient,session.user.id);}catch(e){}
                 try{await window.MindNookBaseline.syncGoalsFromSupabase(supabaseClient,session.user.id);}catch(e){}
