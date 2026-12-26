@@ -2,15 +2,16 @@
 <html lang="en" class="mn-auth-pending">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://www.transparenttextures.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/x-icon" href="./images/mindnook-logo.ico">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <link href="explanation_panel.css" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="env.js"></script>
 <script src="auth.js"></script>
 <script src="app.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
 <script src="hyperbole_lexicon.js"></script>
 <script src="personal_baseline.js"></script>
 <script src="lstm_temporal.js"></script>
@@ -401,7 +402,11 @@ function renderRepeatedWords(data){
     const top=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,8);
     const el=document.getElementById('repeatedWordTags');
     if(!top.length){el.innerHTML='<span style="color:var(--text3);font-size:0.82rem">No repeated words detected.</span>';return;}
-    el.innerHTML=top.map(([w,c])=>`<span style="background:rgba(196,118,138,0.1);border:1px solid rgba(196,118,138,0.25);color:var(--rose);padding:4px 12px;border-radius:50px;font-size:0.75rem">${w} (${c}×)</span>`).join('');
+    el.replaceChildren(...top.map(([w,c])=>{
+        const chip=window.mnEl('span','',`${w} (${c}×)`);
+        chip.style.cssText='background:rgba(196,118,138,0.1);border:1px solid rgba(196,118,138,0.25);color:var(--rose);padding:4px 12px;border-radius:50px;font-size:0.75rem';
+        return chip;
+    }));
 }
 
 function renderEmotionTags(data){
@@ -684,32 +689,41 @@ function injectTrendCard(trend,userId){
         <div class="panel-header" style="border-bottom:none;padding-bottom:0">
             <div>
                 <h2 style="font-family:'Playfair Display',serif;font-size:1.2rem;font-weight:400">
-                    Sentiment Trajectory · <span style="color:${colorMap[trend.direction]};font-style:italic">${trend.label}</span>
+                    Sentiment Trajectory · <span data-f="title" style="color:${colorMap[trend.direction]};font-style:italic"></span>
                 </h2>
-                <p style="font-size:0.78rem;color:var(--text3);margin-top:4px">Trend Analysis — ${trend.method||'multi-window-regression'}</p>
+                <p style="font-size:0.78rem;color:var(--text3);margin-top:4px">Trend Analysis — <span data-f="method"></span></p>
             </div>
             <div style="font-size:2.5rem;color:${colorMap[trend.direction]}">${iconMap[trend.direction]}</div>
         </div>
         <div style="display:flex;gap:24px;margin-top:18px;flex-wrap:wrap">
             <div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:14px 20px;flex:1;min-width:120px">
                 <div style="font-size:0.62rem;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:6px">Trend</div>
-                <div style="font-family:'Playfair Display',serif;font-size:1.4rem;color:${colorMap[trend.direction]}">${trend.label}</div>
+                <div style="font-family:'Playfair Display',serif;font-size:1.4rem;color:${colorMap[trend.direction]}" data-f="label"></div>
             </div>
             <div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:14px 20px;flex:1;min-width:120px">
                 <div style="font-size:0.62rem;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:6px">Slope</div>
-                <div style="font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold)">${trend.slope>0?'+':''}${trend.slope}</div>
+                <div style="font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold)" data-f="slope"></div>
             </div>
             <div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:14px 20px;flex:1;min-width:120px">
                 <div style="font-size:0.62rem;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:6px">Variance</div>
-                <div style="font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold)">${trend.variance}</div>
+                <div style="font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold)" data-f="variance"></div>
             </div>
             <div style="background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:14px 20px;flex:2;min-width:200px">
                 <div style="font-size:0.62rem;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:8px">Score Trajectory</div>
-                <div style="display:flex;gap:4px;align-items:flex-end;height:32px">
-                    ${(trend.scores||[]).map(s=>`<div style="flex:1;background:${colorMap[trend.direction]};opacity:0.7;border-radius:2px 2px 0 0;height:${Math.round((s/100)*32)}px"></div>`).join('')}
-                </div>
+                <div data-f="bars" style="display:flex;gap:4px;align-items:flex-end;height:32px"></div>
             </div>
         </div>`;
+    const field=name=>card.querySelector(`[data-f="${name}"]`);
+    field('title').textContent=trend.label;
+    field('method').textContent=trend.method||'multi-window-regression';
+    field('label').textContent=trend.label;
+    field('slope').textContent=`${trend.slope>0?'+':''}${trend.slope}`;
+    field('variance').textContent=trend.variance;
+    field('bars').replaceChildren(...(trend.scores||[]).map(s=>{
+        const bar=window.mnEl('div');
+        bar.style.cssText=`flex:1;background:${colorMap[trend.direction]};opacity:0.7;border-radius:2px 2px 0 0;height:${Math.round((Number(s)/100)*32)}px`;
+        return bar;
+    }));
     mainGrid.insertBefore(card,mainGrid.firstChild);
     if(window.MindNookExplanation){
         const explainContainer=document.createElement('div');
