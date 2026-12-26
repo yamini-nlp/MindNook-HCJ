@@ -10,7 +10,7 @@ function makeGroqFetch(payload) {
   }));
 }
 
-function makeSupabaseStub({ historyScores = [] } = {}) {
+function makeSupabaseStub({ historyScores = [], preferences = null } = {}) {
   const updateCalls = [];
   return {
     updateCalls,
@@ -32,14 +32,14 @@ function makeSupabaseStub({ historyScores = [] } = {}) {
         },
         insert() { return this; },
         single: async () => ({ data: null }),
-        maybeSingle: async () => ({ data: null, error: null }),
+        maybeSingle: async () => ({ data: preferences, error: null }),
       };
     },
   };
 }
 
-function makeDeps({ groqPayload, historyScores }) {
-  const supabase = makeSupabaseStub({ historyScores });
+function makeDeps({ groqPayload, historyScores, preferences }) {
+  const supabase = makeSupabaseStub({ historyScores, preferences });
   return {
     deps: {
       env: { get: (key) => ({ GROQ_API_KEY: 'test-key', SUPABASE_URL: 'http://localhost', SUPABASE_ANON_KEY: 'anon' }[key]) },
@@ -100,7 +100,7 @@ describe('pragmatic-analysis edge function (mocked Supabase + Groq)', () => {
   });
 
   it('Hyperbole about a minor inconvenience downgrades an otherwise-selected intervene', async () => {
-    const { deps } = makeDeps({ groqPayload: hyperboleFixture, historyScores: [] });
+    const { deps } = makeDeps({ groqPayload: hyperboleFixture, historyScores: [], preferences: { autonomy_preference: 0.1 } });
     const res = await createHandler(deps)(buildRequest({
       type: 'combined',
       content: 'This is literally the worst day ever! Everything is ruined! Nothing ever goes right!',
@@ -111,7 +111,6 @@ describe('pragmatic-analysis edge function (mocked Supabase + Groq)', () => {
       trend_direction: 'down',
       positive_word_count: 0,
       negative_word_count: 5,
-      autonomy_preference: 0.1,
     }));
     const body = await res.json();
 

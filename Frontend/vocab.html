@@ -2,6 +2,7 @@
 <html lang="en" class="mn-auth-pending">
 <head>
     <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://www.transparenttextures.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MindNook | Vocabulary Analysis</title>
     <link rel="icon" type="image/x-icon" href="./images/mindnook-logo.ico">
@@ -169,8 +170,8 @@
     <br><br>
     <a href="canvas.html" class="big-btn" style="background:transparent;border:1px solid rgba(217,197,178,0.22);color:var(--text2);">✏️ Write Again</a>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="env.js"></script>
 <script src="auth.js"></script>
 <script>
@@ -242,8 +243,8 @@ async function fetchExpressionEnrichment(jtext){
     }catch{return[];}
 }
 async function init(){
-    const raw=localStorage.getItem('latestAnalysis');
-    const jtext=localStorage.getItem('latestJournalText')||'';
+    const raw=mnStore.getItem('latestAnalysis');
+    const jtext=mnStore.getItem('latestJournalText')||'';
     if(!raw){window.location.href='canvas.html';return;}
     const a=JSON.parse(raw);
     const totalWords=a.wordCount||tokenise(jtext).length;
@@ -302,7 +303,7 @@ async function init(){
     }else{
         mistakes.forEach(m=>{
             const div=document.createElement('div');div.className='mistake-item';
-            div.innerHTML=`<span class="wrong">${m.wrong}</span><span class="arr">→</span><span class="right">${m.correct}</span><span class="mtype">${m.type||''}</span>`;
+            div.append(window.mnEl('span','wrong',m.wrong),window.mnEl('span','arr','→'),window.mnEl('span','right',m.correct),window.mnEl('span','mtype',m.type||''));
             listEl.appendChild(div);
         });
     }
@@ -314,7 +315,7 @@ async function init(){
     else{
         pairs.forEach(p=>{
             const div=document.createElement('div');div.className='vocab-row';
-            div.innerHTML=`<span class="used">${p.used}</span><span class="varr">→</span><span class="better">${p.better}</span>`;
+            div.append(window.mnEl('span','used',p.used),window.mnEl('span','varr','→'),window.mnEl('span','better',p.better));
             container.appendChild(div);
         });
     }
@@ -328,7 +329,7 @@ async function init(){
     }else{
         exprs.forEach(e=>{
             const tr=document.createElement('tr');
-            tr.innerHTML=`<td>${e.weak}</td><td class="arrow">→</td><td>${e.strong}</td>`;
+            tr.append(window.mnEl('td','',e.weak),window.mnEl('td','arrow','→'),window.mnEl('td','',e.strong));
             tbody.appendChild(tr);
         });
     }

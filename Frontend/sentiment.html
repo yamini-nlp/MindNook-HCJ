@@ -2,6 +2,7 @@
 <html lang="en" class="mn-auth-pending">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://www.transparenttextures.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MindNook | Sentiment Analysis</title>
 <link rel="icon" type="image/x-icon" href="./images/mindnook-logo.ico">
@@ -245,7 +246,7 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
     </div>
   </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="env.js"></script>
 <script src="auth.js"></script>
 <script src="crisis_screen.js"></script>
@@ -296,9 +297,9 @@ function typewrite(el,text,speed=16){
 }
 
 function getNextType(){
-    const last=localStorage.getItem('lastContentType')||'quote';
+    const last=mnStore.getItem('lastContentType')||'quote';
     const next=last==='quote'?'story':'quote';
-    localStorage.setItem('lastContentType',next);
+    mnStore.setItem('lastContentType',next);
     return next;
 }
 
@@ -393,11 +394,11 @@ function renderPragmatic(pragmatic){
         {key:'helpSeeking',label:'Help'},
         {key:'question',label:'Question'},
     ];
-    distEl.innerHTML=items.map(it=>`
-        <div class="pragmatic-item">
-            <div class="pragmatic-item-val">${dist[it.key]||0}%</div>
-            <div class="pragmatic-item-label">${it.label}</div>
-        </div>`).join('');
+    distEl.replaceChildren(...items.map(it=>{
+        const item=window.mnEl('div','pragmatic-item');
+        item.append(window.mnEl('div','pragmatic-item-val',`${Number(dist[it.key])||0}%`),window.mnEl('div','pragmatic-item-label',it.label));
+        return item;
+    }));
 }
 
 function scoreToQualitative(score){
@@ -410,7 +411,7 @@ function scoreToQualitative(score){
 async function renderGoalAlignment(a,jtext){
     if(!window.MindNookBaseline)return;
     const card=document.getElementById('goal-align-card');
-    const storedGoals=JSON.parse(localStorage.getItem('mindnook_goals')||'[]');
+    const storedGoals=JSON.parse(mnStore.getItem('mindnook_goals')||'[]');
     if(!storedGoals.length){card.style.display='none';return;}
     let entries=[];
     try{
@@ -457,12 +458,12 @@ async function init(){
         if(window.MindNookBaseline&&window.__sb&&window.__user){
             await window.MindNookBaseline.loadConsentScopes(window.__sb,window.__user.id);
         }
-        const raw=localStorage.getItem('latestAnalysis');
-        const jtext=localStorage.getItem('latestJournalText')||'';
+        const raw=mnStore.getItem('latestAnalysis');
+        const jtext=mnStore.getItem('latestJournalText')||'';
         if(!raw){window.location.href='canvas.html';return;}
         let a=JSON.parse(raw);
 
-        const entryId=localStorage.getItem('mindnook_last_entry_id');
+        const entryId=mnStore.getItem('mindnook_last_entry_id');
         if(entryId){
             const dbEntry=await loadFromDB(entryId);
             if(dbEntry){
@@ -483,7 +484,7 @@ async function init(){
                 if(dbEntry.neutral_word_count!=null)a.neutralWordCount=dbEntry.neutral_word_count;
                 if(dbEntry.emotion_words)a.emotionWords=dbEntry.emotion_words;
                 if(dbEntry.sentiment_score!=null)a.sentimentScore=dbEntry.sentiment_score;
-                localStorage.setItem('latestAnalysis',JSON.stringify(a));
+                mnStore.setItem('latestAnalysis',JSON.stringify(a));
             }
         }
 
@@ -544,7 +545,7 @@ async function init(){
             window.MindNookExplanation.renderExplanationPanel(explainContainer,{l1,l2:a.pragmatic||null,l3:a.temporalTrend||null,l4:a.goalAlignment||null,l5},{
                 supabaseClient:window.__sb,
                 userId:window.__user?.id,
-                entryId:localStorage.getItem('mindnook_last_entry_id'),
+                entryId:mnStore.getItem('mindnook_last_entry_id'),
             });
         }
         fetchContent(a,jtext);
@@ -563,7 +564,7 @@ window.addEventListener('auth-ready',()=>{clearTimeout(hardTimeout);init();});
 
 window.addEventListener('load',()=>{
     setTimeout(()=>{
-        if(!initDone){clearTimeout(hardTimeout);init();}
+        if(!initDone&&window.__authReady){clearTimeout(hardTimeout);init();}
     },1500);
 });
 
