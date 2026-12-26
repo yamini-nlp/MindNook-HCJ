@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://www.transparenttextures.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MindNook — The Journal That Understands You Back</title>
 <meta name="description" content="MindNook scores every journal entry against your own emotional baseline, models your mood over time, and knows the difference between a hard day and a real crisis — built on a published five-layer NLP framework.">
 <link rel="icon" type="image/x-icon" href="./images/mindnook-logo.ico">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="env.js"></script>
 <style>
 *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
@@ -481,7 +482,17 @@ if(sb){
       const user=session.user;
       const name=user.user_metadata?.first_name||user.user_metadata?.full_name?.split(' ')[0]||user.email?.split('@')[0]||'';
       const area=document.getElementById('nav-auth-area');
-      area.innerHTML=`<div class="nav-user-area"><span class="nav-user-name">Hi, ${name}</span><button class="nav-signout" onclick="signOut()">Sign Out</button></div>`;
+      const wrap=document.createElement('div');
+      wrap.className='nav-user-area';
+      const label=document.createElement('span');
+      label.className='nav-user-name';
+      label.textContent=`Hi, ${name}`;
+      const out=document.createElement('button');
+      out.className='nav-signout';
+      out.textContent='Sign Out';
+      out.addEventListener('click',()=>window.signOut());
+      wrap.append(label,out);
+      area.replaceChildren(wrap);
       const heroBtn=document.getElementById('hero-begin-btn');
       if(heroBtn){heroBtn.href='dashboard.html';heroBtn.firstChild.textContent='Go to Dashboard ';}
       const ctaBtn=document.getElementById('cta-begin-btn');
