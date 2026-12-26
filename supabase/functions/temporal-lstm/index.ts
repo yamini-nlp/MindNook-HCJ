@@ -1,12 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { loadConsent } from "../_shared/common.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { loadConsent, withCors } from "../_shared/common.ts";
 
 const HIDDEN_SIZE = 12;
 const LABELS = ["stable", "declining", "improving", "cyclical", "stabilizing"];
@@ -151,14 +145,12 @@ function computeAttention(finalH: number[], w: LSTMWeights, historicalEntries: a
     .slice(0, 3);
 }
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-
+serve(withCors(async (req) => {
   try {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 401, headers: { "Content-Type": "application/json" },
       });
     }
 
@@ -171,7 +163,7 @@ serve(async (req) => {
     const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || !user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 401, headers: { "Content-Type": "application/json" },
       });
     }
 
@@ -183,7 +175,7 @@ serve(async (req) => {
       return new Response(JSON.stringify({
         label: "disabled", direction: "neutral", probabilities: {},
         attentionContributors: [], hiddenState: [], disabled: true,
-      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }), { headers: { "Content-Type": "application/json" } });
     }
 
     const { count } = await supabase
@@ -195,7 +187,7 @@ serve(async (req) => {
       return new Response(JSON.stringify({
         label: "insufficient data", direction: "neutral", probabilities: {},
         attentionContributors: [], hiddenState: [],
-      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }), { headers: { "Content-Type": "application/json" } });
     }
 
     const { data: stateRow } = await supabase
@@ -251,10 +243,11 @@ serve(async (req) => {
 
     return new Response(JSON.stringify({
       label, direction, probabilities, attentionContributors, hiddenState: hCurrent,
-    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }), { headers: { "Content-Type": "application/json" } });
   } catch (err) {
+    console.error("temporal-lstm failed:", err);
     return new Response(JSON.stringify({ error: "Temporal analysis failed" }), {
-      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 500, headers: { "Content-Type": "application/json" },
     });
   }
-});
+}));
