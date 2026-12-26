@@ -254,6 +254,14 @@ window.MindNookBaseline = (function () {
     return lowConfidenceGoal ? { ...result, lowConfidenceGoal } : result;
   }
 
+  function normalizeGoalAlignment(goal) {
+    if (!goal || goal.label || (goal.alignment == null && goal.alignment_score == null)) return goal;
+    const fallback = { aligned: 75, ambiguous: 50, misaligned: 20 };
+    const score = goal.alignment_score != null ? Math.round(goal.alignment_score * 100) : (fallback[goal.alignment] ?? 50);
+    const label = score >= 75 ? 'Strongly aligned' : score >= 50 ? 'Partially aligned' : score >= 25 ? 'Loosely aligned' : 'Misaligned';
+    return { ...goal, score, label, detail: goal.goal_context || goal.detail };
+  }
+
   async function fetchTypedGoals(supabaseClient, userId) {
     if (!supabaseClient || !userId) return null;
     try {
@@ -442,7 +450,8 @@ window.MindNookBaseline = (function () {
       support: 'Be empathetic and careful. Acknowledge difficulty without amplifying it.',
       intervene: 'Be compassionate and grounding. Gently help the user reframe toward possibility. Never provide clinical diagnoses or medical advice. If persistent distress is detected over multiple entries, gently encourage seeking appropriate support.',
     };
-    const safeAction = applyEthicalFilter(l5.action, null, { sentiment: scopes.sentiment ? l1.sentiment : 'Neutral' });
+    const safeAction = toneMap[l5.action] ? l5.action : 'reflect';
+    const style = String(l2.dominant || '').replace(/_/g, '-');
     const sentimentLine = scopes.sentiment
       ? `- Sentiment: ${l1.sentiment || 'Neutral'} (positive words: ${l1.positiveWordCount || 0}, negative: ${l1.negativeWordCount || 0})`
       : '- Sentiment: disabled by user consent settings';
@@ -459,7 +468,7 @@ window.MindNookBaseline = (function () {
       ? 'USER JOURNAL CONTEXT:'
       : 'USER JOURNAL CONTEXT (session-only — full history access is disabled by the user):';
     const styleRule = scopes.pragmatic
-      ? `- Respond specifically to the user's communication style (${l2.dominant}): ${l2.dominant === 'request' ? 'fulfill their request directly and specifically using the data above; do not ask a clarifying question first' : l2.dominant === 'question' ? 'answer their question directly' : l2.dominant === 'help-seeking' ? 'offer concrete support' : l2.dominant === 'expression' ? 'validate and reflect' : 'engage thoughtfully with their assertion'}`
+      ? `- Respond specifically to the user's communication style (${style}): ${style === 'request' ? 'fulfill their request directly and specifically using the data above; do not ask a clarifying question first' : style === 'question' ? 'answer their question directly' : style === 'help-seeking' ? 'offer concrete support' : style === 'expression' ? 'validate and reflect' : 'engage thoughtfully with their assertion'}`
       : '- Communication-style analysis is disabled; respond naturally to what the user wrote without inferring a category';
     const trendRule = scopes.temporal
       ? `- Reference the trend (${l3.label}) where relevant`
@@ -492,26 +501,32 @@ ${trendRule}
 
   async function syncGoalsFromSupabase(supabaseClient, userId) {
     const localGoals = JSON.parse(store().getItem('mindnook_goals') || '[]');
-    if (localGoals.length > 0) return localGoals;
     try {
       const { data, error } = await supabaseClient
         .from('user_preferences')
         .select('goals, cfp_weight, cfn_weight, w_task, w_safety, lambda_privacy, lambda_autonomy, autonomy_preference')
         .eq('user_id', userId)
-        .single();
-      if (!error && data?.goals) {
-        store().setItem('mindnook_goals', JSON.stringify(data.goals));
-        if (data.cfp_weight != null) store().setItem('mindnook_cfp', String(data.cfp_weight));
-        if (data.cfn_weight != null) store().setItem('mindnook_cfn', String(data.cfn_weight));
-        if (data.w_task != null) store().setItem('mindnook_w_task', String(data.w_task));
-        if (data.w_safety != null) store().setItem('mindnook_w_safety', String(data.w_safety));
-        if (data.lambda_privacy != null) store().setItem('mindnook_lambda_privacy', String(data.lambda_privacy));
-        if (data.lambda_autonomy != null) store().setItem('mindnook_lambda_autonomy', String(data.lambda_autonomy));
-        if (data.autonomy_preference != null) store().setItem('mindnook_autonomy_pref', String(data.autonomy_preference));
-        return data.goals;
-      }
-    } catch (e) { console.warn('Goal sync failed:', e); }
-    return [];
+        .maybeSingle();
+      if (error || !data) return localGoals;
+      const goals = Array.isArray(data.goals) ? data.goals : [];
+      store().setItem('mindnook_goals', JSON.stringify(goals));
+      const keys = {
+        cfp_weight: 'mindnook_cfp',
+        cfn_weight: 'mindnook_cfn',
+        w_task: 'mindnook_w_task',
+        w_safety: 'mindnook_w_safety',
+        lambda_privacy: 'mindnook_lambda_privacy',
+        lambda_autonomy: 'mindnook_lambda_autonomy',
+        autonomy_preference: 'mindnook_autonomy_pref',
+      };
+      Object.entries(keys).forEach(([column, key]) => {
+        if (data[column] != null) store().setItem(key, String(data[column]));
+      });
+      return goals;
+    } catch (e) {
+      console.warn('Goal sync failed:', e);
+      return localGoals;
+    }
   }
 
   const PRAGMATIC_PHRASE_MAP = {
@@ -583,6 +598,7 @@ ${trendRule}
     classifyTemporalTrend,
     classifyTemporalTrendFallback,
     computeGoalAlignment,
+    normalizeGoalAlignment,
     fetchTypedGoals,
     getTauGoal,
     computeBaselineDelta,
