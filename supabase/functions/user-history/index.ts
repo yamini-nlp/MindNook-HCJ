@@ -40,12 +40,12 @@ serve(withCors(async (req) => {
       limit = 50;
     }
 
-    const { data: scopeRow } = await userClient
+    const { data: scopeRow, error: scopeError } = await userClient
       .from("user_consent_scopes")
       .select("sentiment")
       .eq("user_id", userId)
       .maybeSingle();
-    const sentimentAllowed = !scopeRow || scopeRow.sentiment !== false;
+    const sentimentAllowed = !scopeError && (!scopeRow || scopeRow.sentiment !== false);
 
     const { data, error } = await userClient.rpc("get_user_history", { uid: userId, lim: limit });
     if (error) {
@@ -53,7 +53,11 @@ serve(withCors(async (req) => {
     }
 
     const history = (data || []).map((row: { x: number; t: string; s: number | null; m: Record<string, unknown>; entry: Record<string, unknown> }) => {
-      const entry = row.entry || {};
+      const entry = { ...(row.entry || {}) };
+      if (!sentimentAllowed) {
+        delete entry.sentiment_score;
+        delete entry.sentiment_baseline_delta;
+      }
       return {
         ...entry,
         x: row.x,
