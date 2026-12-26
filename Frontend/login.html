@@ -294,15 +294,11 @@ body::after{
     </div>
     <div class="terms-row">
       <div class="checkbox-custom" id="terms-check" role="checkbox" aria-checked="false" tabindex="0" aria-label="I agree to the Terms of Service and Privacy Policy"></div>
-      <div class="terms-text">I agree to the <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>. I understand my data is private and never sold.</div>
+      <div class="terms-text">I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. I understand my data is never sold.</div>
     </div>
     <button class="submit-btn" id="signup-btn">Create Account</button>
     <div class="toggle-mode">Already have an account? <button id="go-login">Sign in</button></div>
     <div class="security-badges">
-      <div class="security-badge">End-to-end encrypted</div>
-      <div class="security-badge">·</div>
-      <div class="security-badge">GDPR compliant</div>
-      <div class="security-badge">·</div>
       <div class="security-badge">No ads ever</div>
     </div>
   </div>
@@ -320,6 +316,24 @@ body::after{
     </div>
     <button class="submit-btn" id="forgot-btn">Send Reset Link</button>
     <div class="toggle-mode"><button id="back-to-login">← Back to sign in</button></div>
+  </div>
+
+  <div id="reset-view" style="display:none">
+    <div class="auth-header">
+      <div class="auth-eyebrow">Reset password</div>
+      <h2 class="auth-title">Choose a new<br><em>password.</em></h2>
+      <p class="auth-sub">Use at least 8 characters.</p>
+    </div>
+    <div class="msg-box" id="reset-msg"></div>
+    <div class="field-group">
+      <div class="field-label">New Password</div>
+      <input class="field" id="reset-password" type="password" autocomplete="new-password" />
+    </div>
+    <div class="field-group">
+      <div class="field-label">Confirm New Password</div>
+      <input class="field" id="reset-confirm" type="password" autocomplete="new-password" />
+    </div>
+    <button class="submit-btn" id="reset-btn">Update Password</button>
   </div>
 
   <div id="verify-view" style="display:none">
@@ -349,6 +363,7 @@ body::after{
 })();
 let sb = null;
 let configError = false;
+let recoveryMode = window.location.hash.includes('type=recovery');
 try {
   if (!window._env || !window._env.SUPABASE_URL || !window._env.SUPABASE_ANON_KEY) {
     throw new Error('env.js did not load, or SUPABASE_URL / SUPABASE_ANON_KEY are missing.');
@@ -365,6 +380,15 @@ try {
 }
 
 let googleAuthInProgress = false;
+
+if (sb) {
+  sb.auth.onAuthStateChange((event) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      recoveryMode = true;
+      show('reset-view');
+    }
+  });
+}
 
 function getSafeRedirectTarget() {
   const params = new URLSearchParams(window.location.search);
@@ -437,15 +461,25 @@ async function handleOAuthCallback() {
 
 (async function init() {
   if (!sb) { showConfigError(); return; }
+  if (recoveryMode) {
+    show('reset-view');
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) {
+      recoveryMode = false;
+      show('forgot-view');
+      showMsg('forgot-msg', 'This reset link is invalid or has expired. Request a new one.', 'error');
+    }
+    return;
+  }
   const wasCallback = await handleOAuthCallback();
   if (wasCallback) return;
   const { data: { session } } = await sb.auth.getSession();
-  if (session) await redirectAfterAuth(session);
+  if (session && !recoveryMode) await redirectAfterAuth(session);
 })();
 
 if (sb) {
   sb.auth.onAuthStateChange(async (event, session) => {
-    if (event === 'SIGNED_IN' && session && !googleAuthInProgress) {
+    if (event === 'SIGNED_IN' && session && !googleAuthInProgress && !recoveryMode) {
       const isCallback = window.location.search.includes('code=') || window.location.hash.includes('access_token');
       if (isCallback) return;
       await redirectAfterAuth(session);
@@ -454,7 +488,7 @@ if (sb) {
 }
 
 function show(id) {
-  ['login-view','signup-view','forgot-view','verify-view'].forEach(v => {
+  ['login-view','signup-view','forgot-view','verify-view','reset-view'].forEach(v => {
     document.getElementById(v).style.display = v === id ? 'block' : 'none';
   });
 }
@@ -649,6 +683,29 @@ document.getElementById('forgot-btn').addEventListener('click', async () => {
   } catch (e) {
     showMsg('forgot-msg', e.message, 'error');
     setLoading('forgot-btn', false, 'Send Reset Link');
+  }
+});
+
+document.getElementById('reset-btn').addEventListener('click', async () => {
+  if (!sb) { showConfigError(); return; }
+  const password = document.getElementById('reset-password').value;
+  const confirmation = document.getElementById('reset-confirm').value;
+  hideMsg('reset-msg');
+  if (password.length < 8) { showMsg('reset-msg', 'Password must be at least 8 characters.', 'error'); return; }
+  if (password !== confirmation) { showMsg('reset-msg', 'Passwords do not match.', 'error'); return; }
+  setLoading('reset-btn', true, 'Updating…');
+  try {
+    const { error } = await sb.auth.updateUser({ password });
+    if (error) throw error;
+    showMsg('reset-msg', 'Password updated. Signing you in…', 'success');
+    const { data: { session } } = await sb.auth.getSession();
+    recoveryMode = false;
+    window.history.replaceState(null, '', window.location.pathname);
+    if (session) await redirectAfterAuth(session);
+    else show('login-view');
+  } catch (e) {
+    showMsg('reset-msg', e.message, 'error');
+    setLoading('reset-btn', false, 'Update Password');
   }
 });
 
