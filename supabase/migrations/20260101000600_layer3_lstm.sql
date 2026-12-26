@@ -1,8 +1,8 @@
 CREATE TABLE IF NOT EXISTS user_temporal_state (
-  user_id UUID REFERENCES auth.users(id) PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
   hidden_state JSONB,
   cell_state JSONB,
-  last_entry_id BIGINT REFERENCES journal_entries(id),
+  last_entry_id BIGINT REFERENCES journal_entries(id) ON DELETE SET NULL,
   updated_at TIMESTAMPTZ DEFAULT now()
 );
 ALTER TABLE user_temporal_state ENABLE ROW LEVEL SECURITY;
