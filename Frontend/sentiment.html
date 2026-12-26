@@ -248,6 +248,8 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="env.js"></script>
 <script src="auth.js"></script>
+<script src="crisis_screen.js"></script>
+<script src="crisis_banner.js"></script>
 <script>
 const SUPABASE_URL=window._env.SUPABASE_URL;
 const ANON=window._env.SUPABASE_ANON_KEY;
@@ -300,23 +302,39 @@ function getNextType(){
     return next;
 }
 
+async function showSafetySupport(){
+    const bodyEl=document.getElementById('story-body');
+    document.getElementById('story-loading').style.display='none';
+    document.getElementById('story-tag').innerText='Support is available';
+    const resource=await window.MindNookCrisisBanner.loadResource(await window.mnGetCountry());
+    const contact=resource.number?`${resource.name}: ${resource.number}`:`${resource.name}: ${resource.url}`;
+    bodyEl.style.display='block';
+    bodyEl.className='story-body';
+    bodyEl.innerText=`What you wrote sounds very painful, and your safety matters. Please contact this crisis line or your local emergency number now. ${contact}. If you can, tell someone you trust and ask them to stay with you.`;
+    window.MindNookCrisisBanner.renderAcuteBanner(resource);
+}
 async function fetchContent(a,jtext){
+    if(window.MindNookCrisisScreen.screenForAcuteRisk(jtext).triggered){
+        await showSafetySupport();
+        return;
+    }
     const type=getNextType();const isStory=type==='story';
     const bodyEl=document.getElementById('story-body');
     const loadEl=document.getElementById('story-loading');
     document.getElementById('story-tag').innerText=isStory?'✦ A Story For You':'✦ A Quote For You';
-    const snippet=jtext.substring(0,500);
-    const sentiment=a.sentiment||'Neutral';
-    const prompt=isStory
-        ?`You are a compassionate creative writer. A person just wrote this journal entry (sentiment: ${sentiment}):\n\n"${snippet}"\n\nWrite a complete, original short story (minimum 6-8 sentences, 120-180 words) mirroring the emotional themes with a clear arc ending on a hopeful note. Return ONLY valid JSON: {"story": "<full story>"}`
-        :`You are a literary curator. A person just wrote this journal entry (sentiment: ${sentiment}):\n\n"${snippet}"\n\nFind ONE deeply resonant, non-cliché quote with attribution. Return ONLY valid JSON: {"quote": "<quote text>", "author": "<Author Name>"}`;
+    const consent=await window.mnGetConsent();
     try{
         const r=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
             method:'POST',
             headers:{'Content-Type':'application/json','Authorization':window.__authHeader||'Bearer '+ANON},
-            body:JSON.stringify({text:prompt,mode:'chat'})
+            body:JSON.stringify({text:jtext,mode:type,sentiment:consent.sentiment?a.sentiment||'Neutral':'Neutral'})
         });
+        if(!r.ok)throw new Error('content_failed');
         const raw=await r.json();
+        if(raw.safety){
+            await showSafetySupport();
+            return;
+        }
         const replyText=(raw.reply||'').replace(/```json|```/g,'').trim();
         let d={};
         try{d=JSON.parse(replyText);}catch{d={};}
