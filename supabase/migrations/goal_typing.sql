@@ -22,9 +22,6 @@ CREATE POLICY "Users manage own goals" ON user_goals
 
 ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS tau_goal FLOAT DEFAULT 0.6;
 
--- Keeps the legacy flat user_preferences.goals array in sync with the typed
--- user_goals table so existing reads (localStorage sync, computeGoalAlignment
--- fallback path) keep working without modification.
 CREATE OR REPLACE FUNCTION sync_user_preferences_goals()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -40,7 +37,7 @@ BEGIN
   UPDATE user_preferences SET goals = to_jsonb(goal_texts) WHERE user_id = target_user;
   RETURN COALESCE(NEW, OLD);
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 DROP TRIGGER IF EXISTS trg_sync_user_preferences_goals ON user_goals;
 CREATE TRIGGER trg_sync_user_preferences_goals
