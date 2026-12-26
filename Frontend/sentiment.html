@@ -314,6 +314,38 @@ async function showSafetySupport(){
     bodyEl.innerText=`What you wrote sounds very painful, and your safety matters. Please contact this crisis line or your local emergency number now. ${contact}. If you can, tell someone you trust and ask them to stay with you.`;
     window.MindNookCrisisBanner.renderAcuteBanner(resource);
 }
+const CURATED_QUOTES={
+    Positive:[
+        {quote:'Write it on your heart that every day is the best day in the year.',author:'Ralph Waldo Emerson'},
+        {quote:'\u201CHope\u201D is the thing with feathers \u2014 that perches in the soul.',author:'Emily Dickinson'},
+        {quote:'Only that day dawns to which we are awake.',author:'Henry David Thoreau'},
+    ],
+    Neutral:[
+        {quote:'Only that day dawns to which we are awake.',author:'Henry David Thoreau'},
+        {quote:'I am large, I contain multitudes.',author:'Walt Whitman'},
+        {quote:'\u2019Tis not too late to seek a newer world.',author:'Alfred, Lord Tennyson'},
+    ],
+    Negative:[
+        {quote:'If Winter comes, can Spring be far behind?',author:'Percy Bysshe Shelley'},
+        {quote:'The best way out is always through.',author:'Robert Frost'},
+        {quote:'Into each life some rain must fall.',author:'Henry Wadsworth Longfellow'},
+    ],
+};
+
+function showQuote(sentiment){
+    const list=CURATED_QUOTES[sentiment]||CURATED_QUOTES.Neutral;
+    const{quote,author}=list[Math.floor(Math.random()*list.length)];
+    const bodyEl=document.getElementById('story-body');
+    document.getElementById('story-loading').style.display='none';
+    bodyEl.style.display='block';
+    bodyEl.className='quote-body';
+    typewrite(bodyEl,quote,18);
+    setTimeout(()=>{
+        const ae=document.createElement('div');ae.className='quote-author';
+        ae.innerText='\u2014 '+author;bodyEl.parentNode.appendChild(ae);
+    },quote.length*18+500);
+}
+
 async function fetchContent(a,jtext){
     if(window.MindNookCrisisScreen.screenForAcuteRisk(jtext).triggered){
         await showSafetySupport();
@@ -324,6 +356,10 @@ async function fetchContent(a,jtext){
     const loadEl=document.getElementById('story-loading');
     document.getElementById('story-tag').innerText=isStory?'✦ A Story For You':'✦ A Quote For You';
     const consent=await window.mnGetConsent();
+    if(!isStory){
+        showQuote(consent.sentiment?a.sentiment||'Neutral':'Neutral');
+        return;
+    }
     try{
         const r=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
             method:'POST',
@@ -340,20 +376,8 @@ async function fetchContent(a,jtext){
         let d={};
         try{d=JSON.parse(replyText);}catch{d={};}
         loadEl.style.display='none';bodyEl.style.display='block';
-        if(isStory){
-            const storyText=d.story||d.moodLifter||Object.values(d).find(v=>typeof v==='string'&&v.length>40)||'Every step forward is a step toward the light.';
-            bodyEl.className='story-body';typewrite(bodyEl,storyText,15);
-        }else{
-            const quoteText=d.quote||d.moodLifter||Object.values(d).find(v=>typeof v==='string'&&v.length>20)||'The only way out is through.';
-            const authorText=d.author||'';
-            bodyEl.className='quote-body';typewrite(bodyEl,quoteText,18);
-            if(authorText){
-                setTimeout(()=>{
-                    const ae=document.createElement('div');ae.className='quote-author';
-                    ae.innerText='— '+authorText;bodyEl.parentNode.appendChild(ae);
-                },quoteText.length*18+500);
-            }
-        }
+        const storyText=d.story||d.moodLifter||Object.values(d).find(v=>typeof v==='string'&&v.length>40)||'Every step forward is a step toward the light.';
+        bodyEl.className='story-body';typewrite(bodyEl,storyText,15);
     }catch(err){
         loadEl.style.display='none';bodyEl.style.display='block';
         bodyEl.className='story-body';
@@ -468,7 +492,7 @@ async function init(){
             const dbEntry=await loadFromDB(entryId);
             if(dbEntry){
                 if(dbEntry.layer2_pragmatic)a.pragmatic=dbEntry.layer2_pragmatic;
-                if(dbEntry.layer4_goal)a.goalAlignment=dbEntry.layer4_goal;
+                if(dbEntry.layer4_goal)a.goalAlignment=window.MindNookBaseline?window.MindNookBaseline.normalizeGoalAlignment(dbEntry.layer4_goal):dbEntry.layer4_goal;
                 if(dbEntry.layer5_action)a.utilityScore=dbEntry.layer5_action;
                 if(dbEntry.layer5_breakdown)a.utilityScoreBreakdown=dbEntry.layer5_breakdown;
                 if(dbEntry.layer3_temporal)a.temporalTrend={...dbEntry.layer3_temporal,attentionContributors:dbEntry.layer3_attention||[]};
