@@ -12,6 +12,11 @@ import { DEFAULT_MODEL, GROQ_URL, groqPayload, loadConsent } from "../_shared/co
 
 const text = (value: unknown, limit = 300) => (typeof value === "string" ? value.slice(0, limit) : undefined);
 
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&").replace(/\*/g, "_");
+
+const jsonError = (message: string, status: number) =>
+  new Response(JSON.stringify({ error: message }), { status, headers: { "Content-Type": "application/json" } });
+
 const unit = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? clamp(value, 0, 1) : undefined);
 
 function cleanPragmatic(value: any) {
@@ -25,20 +30,31 @@ function cleanPragmatic(value: any) {
     markers: (Array.isArray(value.markers) ? value.markers : []).filter((m: unknown) => typeof m === "string").slice(0, 5).map((m: string) => m.slice(0, 80)),
     is_help_seeking: value.is_help_seeking === true,
     tone_type: text(value.tone_type, 40),
-    dominant: text(value.dominant, 40),
+    dominant: text(value.dominant, 40)?.replace(/_/g, "-"),
     distribution,
   };
 }
 
+const ALIGNMENT_SCORES: Record<string, number> = { aligned: 75, ambiguous: 50, misaligned: 20 };
+
+function goalLabel(score: number) {
+  if (score >= 75) return "Strongly aligned";
+  if (score >= 50) return "Partially aligned";
+  if (score >= 25) return "Loosely aligned";
+  return "Misaligned";
+}
+
 function cleanGoal(value: any) {
   if (!value || typeof value !== "object") return undefined;
+  const ratio = unit(value.alignment_score);
+  const score = ratio != null ? Math.round(ratio * 100) : ALIGNMENT_SCORES[value.alignment] ?? 50;
   return {
     inferred_goal: text(value.inferred_goal, 200),
     goal_confidence: unit(value.goal_confidence),
     goal_type: text(value.goal_type, 20),
-    alignment: text(value.alignment, 20),
-    alignment_score: unit(value.alignment_score),
-    goal_context: text(value.goal_context),
+    score,
+    label: goalLabel(score),
+    detail: text(value.goal_context),
   };
 }
 
@@ -94,12 +110,13 @@ export function createHandler(deps: EdgeFunctionDeps) {
 
       let goals: string[] = [];
       if (scopes.goal_inference) {
-        const { data: goalRows } = await supabase
+        const { data: goalRows, error: goalsError } = await supabase
           .from("user_goals")
           .select("text")
           .eq("user_id", user.id)
           .eq("status", "active")
           .limit(10);
+        if (goalsError) console.error("goal load failed:", goalsError.message);
         goals = (goalRows ?? []).map((g: any) => g?.text).filter((g: unknown) => typeof g === "string" && g);
         if (!goals.length && Array.isArray(prefs?.goals)) {
           goals = prefs.goals.filter((g: unknown) => typeof g === "string" && g).slice(0, 10);
@@ -137,19 +154,27 @@ export function createHandler(deps: EdgeFunctionDeps) {
         if (answer === "yes") {
           const newConfirmCount = (goalRow.confirmation_count || 0) + 1;
           const recalibratedConfidence = clamp(0.6 + newConfirmCount * 0.1, 0, 1);
-          await supabase.from("user_goals").update({
+          const { error: confirmError } = await supabase.from("user_goals").update({
             status: "active",
             confidence: recalibratedConfidence,
             confirmation_count: newConfirmCount,
             updated_at: new Date().toISOString(),
           }).eq("id", goal_id).eq("user_id", user.id);
+          if (confirmError) {
+            console.error("goal confirm failed:", confirmError.message);
+            return jsonError("Could not save goal", 500);
+          }
         } else if (answer === "not_quite") {
           const newRejectCount = (goalRow.rejection_count || 0) + 1;
-          await supabase.from("user_goals").update({
+          const { error: rejectError } = await supabase.from("user_goals").update({
             status: "rejected",
             rejection_count: newRejectCount,
             updated_at: new Date().toISOString(),
           }).eq("id", goal_id).eq("user_id", user.id);
+          if (rejectError) {
+            console.error("goal reject failed:", rejectError.message);
+            return jsonError("Could not save goal", 500);
+          }
         } else {
           const trimmedCustom = String(custom_text || "").trim().slice(0, 200);
           if (!trimmedCustom) {
@@ -157,14 +182,14 @@ export function createHandler(deps: EdgeFunctionDeps) {
               status: 400, headers: { "Content-Type": "application/json" }
             });
           }
-          await supabase.from("user_goals").update({
-            status: "rejected",
-            rejection_count: (goalRow.rejection_count || 0) + 1,
-            updated_at: new Date().toISOString(),
-          }).eq("id", goal_id).eq("user_id", user.id);
-          await supabase.from("user_goals").insert([{
-            user_id: user.id, text: trimmedCustom, type: "explicit", confidence: 1.0, source: "onboarding", status: "active",
-          }]);
+          const { error: replaceError } = await supabase.rpc("replace_goal_with_custom", {
+            old_goal_id: goal_id,
+            custom_text: trimmedCustom,
+          });
+          if (replaceError) {
+            console.error("goal replacement failed:", replaceError.message);
+            return jsonError("Could not save goal", 500);
+          }
         }
 
         return new Response(JSON.stringify({ ok: true }), { headers: { "Content-Type": "application/json" } });
@@ -284,8 +309,8 @@ export function createHandler(deps: EdgeFunctionDeps) {
         const l2 = { dominant: pragData.dominant || 'assertion', distribution: pragData.distribution || {} };
         const l3Direction = temporalAllowed ? body.trend_direction || 'neutral' : 'neutral';
         const l3 = { direction: l3Direction, label: temporalAllowed ? body.trend_label || 'stable' : 'disabled', slope: temporalAllowed ? body.trend_slope || 0 : 0 };
-        const goalScore = goalData.alignment_score != null ? Math.round(goalData.alignment_score * 100) : 50;
-        const l4 = { score: goalScore, label: goalData.alignment || 'ambiguous' };
+        const goalScore = goalData.score ?? 50;
+        const l4 = { score: goalScore, label: goalData.label || 'Partially aligned' };
 
         const tauGoal = clamp(prefs?.tau_goal ?? 0.6, 0, 1);
         let lowConfidenceGoal: { id: string; text: string; confidence: number } | null = null;
@@ -294,32 +319,43 @@ export function createHandler(deps: EdgeFunctionDeps) {
           const inferredText = String(goalData.inferred_goal).trim().slice(0, 200);
           if (inferredText) {
             const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
-            const { data: recentRejections } = await supabase
+            const { data: recentRejections, error: rejectionError } = await supabase
               .from("user_goals")
               .select("id")
               .eq("user_id", user.id)
               .eq("status", "rejected")
-              .ilike("text", inferredText)
+              .ilike("text", escapeLike(inferredText))
               .gte("updated_at", fourteenDaysAgo)
               .limit(1);
             const recentlyRejected = !!(recentRejections && recentRejections.length > 0);
 
-            if (!recentlyRejected) {
-              const { data: existingGoal } = await supabase
+            if (rejectionError) console.error("rejection lookup failed:", rejectionError.message);
+
+            if (!rejectionError && !recentlyRejected) {
+              const { data: existingGoal, error: existingError } = await supabase
                 .from("user_goals")
                 .select("id,confidence,status")
                 .eq("user_id", user.id)
-                .ilike("text", inferredText)
+                .ilike("text", escapeLike(inferredText))
                 .in("status", ["active", "pending_confirmation"])
                 .limit(1);
 
-              if (existingGoal && existingGoal.length > 0) {
+              if (existingError) {
+                console.error("goal lookup failed:", existingError.message);
+              } else if (existingGoal && existingGoal.length > 0) {
                 const g = existingGoal[0];
-                if (g.status === "pending_confirmation" && g.confidence < tauGoal) {
+                if (g.status === "pending_confirmation" && goalData.goal_confidence >= tauGoal) {
+                  const { error: promoteError } = await supabase
+                    .from("user_goals")
+                    .update({ status: "active", confidence: goalData.goal_confidence, updated_at: new Date().toISOString() })
+                    .eq("id", g.id)
+                    .eq("user_id", user.id);
+                  if (promoteError) console.error("goal promotion failed:", promoteError.message);
+                } else if (g.status === "pending_confirmation" && g.confidence < tauGoal) {
                   lowConfidenceGoal = { id: g.id, text: inferredText, confidence: g.confidence };
                 }
               } else if (goalData.goal_confidence < tauGoal) {
-                const { data: inserted } = await supabase
+                const { data: inserted, error: insertError } = await supabase
                   .from("user_goals")
                   .insert([{
                     user_id: user.id, text: inferredText, type: inferredType,
@@ -327,9 +363,18 @@ export function createHandler(deps: EdgeFunctionDeps) {
                   }])
                   .select("id")
                   .single();
+                if (insertError) console.error("pending goal insert failed:", insertError.message);
                 if (inserted) {
                   lowConfidenceGoal = { id: inserted.id, text: inferredText, confidence: goalData.goal_confidence };
                 }
+              } else {
+                const { error: activeError } = await supabase
+                  .from("user_goals")
+                  .insert([{
+                    user_id: user.id, text: inferredText, type: inferredType,
+                    confidence: goalData.goal_confidence, source: "inferred", status: "active",
+                  }]);
+                if (activeError) console.error("active goal insert failed:", activeError.message);
               }
             }
           }
@@ -361,12 +406,13 @@ export function createHandler(deps: EdgeFunctionDeps) {
         const shouldIntervene = pIntervention > tau;
 
         let entryHistoryScores: number[] = [];
-        const { data: historyRows } = await supabase
+        const { data: historyRows, error: historyError } = await supabase
           .from("journal_entries")
           .select("sentiment_score,sentiment")
           .eq("user_id", user.id)
           .order("created_at", { ascending: false })
           .limit(5);
+        if (historyError) console.error("history load failed:", historyError.message);
         if (historyRows && scopes.sentiment) {
           entryHistoryScores = historyRows.map((r: any) => {
             if (r.sentiment_score != null) return r.sentiment_score;
@@ -427,11 +473,15 @@ export function createHandler(deps: EdgeFunctionDeps) {
           updatePayload.sentiment_baseline_delta = +(sentimentNumeric - body.mu_user).toFixed(2);
         }
 
-        await supabase
+        const { error: saveError } = await supabase
           .from("journal_entries")
           .update(updatePayload)
           .eq("id", entry_id)
           .eq("user_id", user.id);
+        if (saveError) {
+          console.error("enrichment save failed:", saveError.message);
+          result.saved = false;
+        }
 
         result.layer5_action = l5;
         if (result.goal) result.goal.lowConfidenceGoal = lowConfidenceGoal;
