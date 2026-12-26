@@ -478,15 +478,22 @@ function switchTab(el,tab){
 
 async function fetchAIInsights(entries){
   if(!entries.length)return;
-  const sample=entries.slice(0,8).map((e,i)=>`Entry ${i+1} (${new Date(e.created_at).toDateString()}, ${e.word_count||0} words, mood: ${e.sentiment||'unknown'}): ${(e.content||'').replace(/<[^>]*>/g,'').slice(0,180)}`).join('\n\n');
+  const consent=await window.mnGetConsent();
+  if(!consent.ai_full_history){
+    document.getElementById('growth-tag').textContent='Disabled';
+    document.getElementById('insightList').innerHTML='<div class="insight-item"><div class="ii-icon">◎</div><div><div class="ii-label">Notice</div><div class="ii-text">AI insights are off because full history access is disabled.</div></div></div>';
+    document.getElementById('aiCards').innerHTML='';
+    return;
+  }
   try{
     const session=currentSession;
     const authHeader=session?`Bearer ${session.access_token}`:`Bearer ${SUPABASE_ANON_KEY}`;
     const res=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':authHeader},
-      body:JSON.stringify({text:sample,mode:'insights'})
+      body:JSON.stringify({mode:'insights'})
     });
+    if(!res.ok)throw new Error('insights_failed');
     const d=await res.json();
     const icons=['◎','◈','⊕','◐'];
     if(d.insights&&d.insights.length){
