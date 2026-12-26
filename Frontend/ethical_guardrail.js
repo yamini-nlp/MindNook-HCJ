@@ -24,14 +24,17 @@ window.MindNookGuardrail = (function () {
     const ctx = { supabaseUrl, accessToken, entryId };
     try {
       const moderation = await moderateReply(ctx, replyText);
-      if (moderation.safe || moderation.classifierUnavailable) {
+      if (moderation.classifierUnavailable) {
+        return { finalReply: pickFallback(), safe: true, usedFallback: true };
+      }
+      if (moderation.safe === true) {
         return { finalReply: replyText, safe: true, usedFallback: false };
       }
       if (typeof regenerate === 'function') {
         try {
           const regenerated = await regenerate();
           const secondModeration = await moderateReply(ctx, regenerated);
-          if (secondModeration.safe || secondModeration.classifierUnavailable) {
+          if (secondModeration.safe === true && !secondModeration.classifierUnavailable) {
             return { finalReply: regenerated, safe: true, usedFallback: false };
           }
         } catch (regenErr) {
@@ -40,8 +43,8 @@ window.MindNookGuardrail = (function () {
       }
       return { finalReply: pickFallback(), safe: true, usedFallback: true };
     } catch (e) {
-      console.warn('Ethical guardrail check failed, allowing original reply:', e.message);
-      return { finalReply: replyText, safe: true, usedFallback: false };
+      console.warn('Ethical guardrail check failed, using fallback reply:', e.message);
+      return { finalReply: pickFallback(), safe: true, usedFallback: true };
     }
   }
 
