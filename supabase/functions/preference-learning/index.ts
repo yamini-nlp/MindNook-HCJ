@@ -1,11 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { withCors } from "../_shared/common.ts";
 
 const MIN_FEEDBACK_EVENTS = 10;
 const FEEDBACK_WINDOW = 20;
@@ -39,7 +34,7 @@ function clamp(value: number, min: number, max: number): number {
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   });
 }
 
@@ -49,9 +44,7 @@ interface FeedbackRow {
   created_at: string;
 }
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-
+serve(withCors(async (req) => {
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
     const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -189,6 +182,7 @@ serve(async (req) => {
       new_weights: next,
     });
   } catch (err) {
+    console.error("preference-learning failed:", err);
     return jsonResponse({ error: "Unexpected server error" }, 500);
   }
-});
+}));
