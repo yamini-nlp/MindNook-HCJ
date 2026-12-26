@@ -107,6 +107,10 @@ serve(withCors(async (req) => {
       });
     }
 
+    if (events[0].rating !== "down") {
+      return jsonResponse({ success: true, adjusted: false, reason: "no_new_complaint", feedback_count: events.length });
+    }
+
     let overInterventionComplaints = 0;
     let underInterventionComplaints = 0;
     events.forEach((row) => {
