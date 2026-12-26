@@ -75,11 +75,24 @@
     document.documentElement.classList.add('mn-auth-ready');
   }
 
+  function ensureCrisisBanner() {
+    if (!window.__user || isPublicPage()) return;
+    var load = function () {
+      if (window.MindNookCrisisBanner) return;
+      var script = document.createElement('script');
+      script.src = 'crisis_banner.js';
+      document.head.appendChild(script);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load);
+    else load();
+  }
+
   function fireAuthReady() {
     if (window.__authReady) return;
     window.__authReady = true;
     revealPage();
     window.dispatchEvent(new Event('auth-ready'));
+    ensureCrisisBanner();
   }
 
   function sendToLogin() {
