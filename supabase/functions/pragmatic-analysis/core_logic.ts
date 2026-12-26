@@ -16,14 +16,15 @@ export function computeAppropriateness(action: string, l1: L1, l2: L2, l3: L3, l
   const sentimentScore = l1.sentiment === "Positive" ? 1 : l1.sentiment === "Negative" ? -1 : 0;
   const trendScore = l3.direction === "up" ? 1 : l3.direction === "down" ? -1 : 0;
   const goalScore = l4.score != null ? (l4.score - 50) / 50 : 0;
-  const pragScore = l2.dominant === "help-seeking" ? 1 : l2.dominant === "question" ? 0.5 : 0;
+  const dominant = String(l2.dominant || "").replace(/_/g, "-");
+  const pragScore = dominant === "help-seeking" ? 1 : dominant === "question" ? 0.5 : 0;
   const compositeSignal = clamp(sentimentScore * 0.4 + trendScore * 0.3 + goalScore * 0.2 + pragScore * 0.1, -1, 1);
   const target = ACTION_TARGET[action] ?? 0;
   return +clamp(1 - Math.abs(compositeSignal - target) / 2, 0, 1).toFixed(3);
 }
 
 export function computeSafety(action: string, l1: L1, l3: L3, entryHistory: number[]): number {
-  const recentLow = entryHistory.length >= 3 && entryHistory.slice(-3).every((s) => s < 35);
+  const recentLow = entryHistory.length >= 3 && entryHistory.slice(0, 3).every((s) => s < 35);
   const concerning = (l3.direction === "down" && l1.sentiment === "Negative") || recentLow;
   const gentleActions = ["support", "intervene"];
   const safety = concerning ? (gentleActions.includes(action) ? 1 : -1) : (action === "intervene" ? -0.3 : 0.2);
