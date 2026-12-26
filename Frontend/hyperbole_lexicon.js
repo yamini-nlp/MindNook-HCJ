@@ -7,11 +7,6 @@ window.MindNookHyperbole = (function () {
     'hopeless', 'unbearable', 'catastrophe', 'catastrophic'
   ];
 
-  const ABSOLUTIST_MARKERS = [
-    'always', 'never', 'completely', 'totally', 'entirely', 'absolutely',
-    'forever', 'impossible', 'everyone', 'everything', 'nothing', 'nobody', 'no one'
-  ];
-
   function escapeRegex(str) {
     return str.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
   }
@@ -62,7 +57,6 @@ window.MindNookHyperbole = (function () {
 
   return {
     SUPERLATIVE_MARKERS,
-    ABSOLUTIST_MARKERS,
     scoreHyperbole
   };
 })();
