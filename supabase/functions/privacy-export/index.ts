@@ -38,6 +38,8 @@ serve(withCors(async (req) => {
       "action_feedback",
       "explanation_feedback",
       "user_temporal_state",
+      "escalation_events",
+      "moderation_events",
     ];
 
     const [
@@ -48,6 +50,8 @@ serve(withCors(async (req) => {
       actionFeedbackRes,
       explanationFeedbackRes,
       temporalStateRes,
+      escalationEventsRes,
+      moderationEventsRes,
     ] = await Promise.all(
       tables.map((table) => userClient.from(table).select("*").eq("user_id", userId))
     );
@@ -55,6 +59,7 @@ serve(withCors(async (req) => {
     const results = [
       journalEntriesRes, userGoalsRes, userPreferencesRes,
       consentScopesRes, actionFeedbackRes, explanationFeedbackRes, temporalStateRes,
+      escalationEventsRes, moderationEventsRes,
     ];
     const firstErrorIndex = results.findIndex((r) => r.error);
     if (firstErrorIndex !== -1) {
@@ -74,6 +79,8 @@ serve(withCors(async (req) => {
       action_feedback: actionFeedbackRes.data ?? [],
       explanation_feedback: explanationFeedbackRes.data ?? [],
       temporal_state: temporalStateRes.data ?? [],
+      escalation_events: escalationEventsRes.data ?? [],
+      moderation_events: moderationEventsRes.data ?? [],
     };
 
     return jsonResponse(exportPayload, 200, {
