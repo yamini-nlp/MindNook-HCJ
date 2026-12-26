@@ -10,6 +10,43 @@
   window.__user = null;
   window.__authHeader = null;
 
+  window.mnEl = function (tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  };
+
+  function scopedKey(name) {
+    var user = window.__user || (window.__session && window.__session.user);
+    return user && user.id ? 'mn:' + user.id + ':' + name : null;
+  }
+
+  window.mnStore = {
+    getItem: function (name) {
+      var key = scopedKey(name);
+      return key ? localStorage.getItem(key) : null;
+    },
+    setItem: function (name, value) {
+      var key = scopedKey(name);
+      if (key) localStorage.setItem(key, value);
+    },
+    removeItem: function (name) {
+      var key = scopedKey(name);
+      if (key) localStorage.removeItem(key);
+    }
+  };
+
+  try {
+    [
+      'mindnook_canvas_draft', 'mindnook_canvas_name', 'mindnook_canvas_id', 'latestAnalysis', 'latestJournalText',
+      'mindnook_last_entry_id', 'mindnook_last_entry_content', 'mindnook_last_entry_sentiment', 'lastContentType',
+      'mindnook_goals', 'mindnook_emotions', 'mindnook_stress', 'mindnook_country', 'mindnook_cfp', 'mindnook_cfn',
+      'mindnook_w_task', 'mindnook_w_safety', 'mindnook_lambda_privacy', 'mindnook_lambda_autonomy',
+      'mindnook_autonomy_pref', 'mindnook_tau_goal', 'mindnook_last_seen_adjustment'
+    ].forEach(function (name) { localStorage.removeItem(name); });
+  } catch (e) {}
+
   var PUBLIC_PAGES = ['login.html', 'index.html', ''];
 
   function currentPage() {
@@ -168,14 +205,14 @@
       if (userId) {
         var res = await sb.from('user_preferences').select('country').eq('user_id', userId).maybeSingle();
         if (res.data && res.data.country) {
-          localStorage.setItem('mindnook_country', res.data.country);
+          window.mnStore.setItem('mindnook_country', res.data.country);
           return res.data.country;
         }
       }
     } catch (e) {
       console.warn('Could not load country:', e);
     }
-    return localStorage.getItem('mindnook_country') || 'international';
+    return window.mnStore.getItem('mindnook_country') || 'international';
   };
 
   window.mnRequireUser = function () {
