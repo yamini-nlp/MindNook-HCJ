@@ -253,6 +253,16 @@ function pdfDate(iso){
   catch(e){return String(iso);}
 }
 
+function pdfText(html){
+  const spaced=String(html||'').replace(/<br\s*\/?>|<\/(p|div|li|h[1-6]|blockquote|pre)>/gi,'$&\n');
+  const text=new DOMParser().parseFromString(spaced,'text/html').body.textContent||'';
+  return text.trim()||'\u2014';
+}
+
+function pdfVector(values){
+  return Array.isArray(values)&&values.length?values.map(v=>Number(v).toFixed(3)).join(', '):'\u2014';
+}
+
 function buildDataPdf(data,session){
   const{jsPDF}=window.jspdf;
   const doc=new jsPDF({unit:'pt',format:'a4'});
@@ -367,16 +377,18 @@ function buildDataPdf(data,session){
       styles:{fontSize:8},
       headStyles:{fillColor:inkDark,textColor:[236,230,220],fontSize:8},
       bodyStyles:{textColor:[50,55,53]},
-      head:[['Date','Sentiment','Score','Words','Goal Alignment','AI Response','Utility']],
+      columnStyles:{0:{cellWidth:62},1:{cellWidth:171},2:{cellWidth:50},3:{cellWidth:32},4:{cellWidth:34},5:{cellWidth:68},6:{cellWidth:52},7:{cellWidth:42}},
+      head:[['Date','Entry','Sentiment','Score','Words','Goal Alignment','AI Response','Utility']],
       body:entries.map(e=>{
         const l4=e.layer4_goal||{};
         const l5=e.layer5_action||{};
         return[
           pdfDate(e.created_at||e.t),
+          pdfText(e.content),
           pdfTitleCase(e.sentiment),
           e.sentiment_score!=null?String(e.sentiment_score):'\u2014',
           e.word_count!=null?String(e.word_count):'\u2014',
-          l4.alignment?`${pdfTitleCase(l4.alignment)} (${pdfPct(l4.alignment_score)})`:'\u2014',
+          l4.label?`${l4.label}${l4.score!=null?` (${l4.score}%)`:''}`:l4.alignment?`${pdfTitleCase(l4.alignment)} (${pdfPct(l4.alignment_score)})`:'\u2014',
           l5.action?pdfTitleCase(l5.action):'\u2014',
           l5.utility!=null?Number(l5.utility).toFixed(3):'\u2014',
         ];
@@ -437,8 +449,9 @@ function buildDataPdf(data,session){
       theme:'grid',
       styles:{fontSize:8.5},
       headStyles:{fillColor:inkDark,textColor:[236,230,220]},
-      head:[['Updated','Direction','Slope','Variance']],
-      body:temporal.map(t=>[pdfDate(t.updated_at||t.created_at),pdfTitleCase(t.direction),t.slope!=null?String(t.slope):'\u2014',t.variance!=null?String(t.variance):'\u2014']),
+      columnStyles:{0:{cellWidth:80},1:{cellWidth:55}},
+      head:[['Updated','Last entry ID','Hidden state','Cell state']],
+      body:temporal.map(t=>[pdfDate(t.updated_at),pdfPad(t.last_entry_id),pdfVector(t.hidden_state),pdfVector(t.cell_state)]),
     });
   }
 
