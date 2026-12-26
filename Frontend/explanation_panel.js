@@ -34,13 +34,11 @@ window.MindNookExplanation = (function () {
     wrap.innerHTML = `
       <button type="button" class="mn-explain-toggle" data-target="${panelId}" aria-expanded="false" aria-controls="${panelId}">Why am I seeing this? <span class="mn-explain-chevron" aria-hidden="true">▾</span></button>
       <div class="mn-explain-body" id="${panelId}" hidden role="region" aria-label="Explanation details">
-        <p class="mn-explain-text">${explanation}</p>
+        <p class="mn-explain-text"></p>
         <table class="mn-explain-table">
           <caption class="mn-sr-only">Analysis breakdown for this entry</caption>
           <thead class="mn-sr-only"><tr><th scope="col">Factor</th><th scope="col">Value</th></tr></thead>
-          <tbody>
-            ${rows.map(r => `<tr><th scope="row">${r[0]}</th><td>${r[1]}</td></tr>`).join('')}
-          </tbody>
+          <tbody></tbody>
         </table>
         <button type="button" class="mn-explain-flag" aria-expanded="false" aria-controls="${panelId}-form">This doesn't seem right</button>
         <form class="mn-explain-form" id="${panelId}-form" hidden aria-label="Report an inaccurate analysis">
@@ -60,6 +58,15 @@ window.MindNookExplanation = (function () {
           </div>
         </form>
       </div>`;
+    wrap.querySelector('.mn-explain-text').textContent = explanation;
+    const tbody = wrap.querySelector('tbody');
+    rows.forEach(([name, value]) => {
+      const row = document.createElement('tr');
+      const head = window.mnEl('th', '', name);
+      head.setAttribute('scope', 'row');
+      row.append(head, window.mnEl('td', '', value));
+      tbody.appendChild(row);
+    });
     containerEl.appendChild(wrap);
 
     const toggleBtn = wrap.querySelector('.mn-explain-toggle');
