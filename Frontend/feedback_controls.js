@@ -32,6 +32,11 @@ window.MindNookFeedbackControls = (function () {
         if (error) throw error;
         wrap.dataset.submitted = '1';
         statusEl.textContent = 'Thanks — feedback received.';
+        if (ctx.supabaseClient.functions) {
+          Promise.resolve()
+            .then(() => ctx.supabaseClient.functions.invoke('preference-learning', { body: {} }))
+            .catch(() => {});
+        }
       } catch (err) {
         statusEl.textContent = 'Could not send feedback.';
         upBtn.disabled = false;
