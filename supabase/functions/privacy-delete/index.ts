@@ -2,10 +2,12 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { withCors } from "../_shared/common.ts";
 
-function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
+const CONFIRMATION_PHRASE = "DELETE MY DATA";
+
+function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json", ...extraHeaders },
+    headers: { "Content-Type": "application/json" },
   });
 }
 
@@ -13,6 +15,7 @@ serve(withCors(async (req) => {
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
     const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
     const authHeader = req.headers.get("Authorization") || "";
     const token = authHeader.replace("Bearer ", "").trim();
@@ -23,71 +26,55 @@ serve(withCors(async (req) => {
     const userClient = createClient(SUPABASE_URL, ANON_KEY, {
       global: { headers: { Authorization: authHeader } },
     });
-
     const { data: userData, error: userError } = await userClient.auth.getUser();
     if (userError || !userData?.user) {
       return jsonResponse({ error: "Unauthorized" }, 401);
     }
     const userId = userData.user.id;
 
-    const tables = [
-      "journal_entries",
-      "user_goals",
-      "user_preferences",
-      "user_consent_scopes",
-      "action_feedback",
-      "explanation_feedback",
-      "user_temporal_state",
-      "escalation_events",
-      "moderation_events",
-    ];
-
-    const [
-      journalEntriesRes,
-      userGoalsRes,
-      userPreferencesRes,
-      consentScopesRes,
-      actionFeedbackRes,
-      explanationFeedbackRes,
-      temporalStateRes,
-      escalationEventsRes,
-      moderationEventsRes,
-    ] = await Promise.all(
-      tables.map((table) => userClient.from(table).select("*").eq("user_id", userId))
-    );
-
-    const results = [
-      journalEntriesRes, userGoalsRes, userPreferencesRes,
-      consentScopesRes, actionFeedbackRes, explanationFeedbackRes, temporalStateRes,
-      escalationEventsRes, moderationEventsRes,
-    ];
-    const firstErrorIndex = results.findIndex((r) => r.error);
-    if (firstErrorIndex !== -1) {
-      const failedTable = tables[firstErrorIndex];
-      const dbMessage = results[firstErrorIndex].error?.message || "Unknown database error";
-      console.error(`privacy-export: query failed for table "${failedTable}":`, dbMessage);
-      return jsonResponse({ error: "Failed to gather export data" }, 500);
+    let body: { confirmationPhrase?: string } = {};
+    try {
+      body = await req.json();
+    } catch {
+      body = {};
     }
 
-    const exportPayload = {
-      exported_at: new Date().toISOString(),
-      user_id: userId,
-      journal_entries: journalEntriesRes.data ?? [],
-      user_goals: userGoalsRes.data ?? [],
-      user_preferences: userPreferencesRes.data ?? [],
-      consent_scopes: consentScopesRes.data ?? [],
-      action_feedback: actionFeedbackRes.data ?? [],
-      explanation_feedback: explanationFeedbackRes.data ?? [],
-      temporal_state: temporalStateRes.data ?? [],
-      escalation_events: escalationEventsRes.data ?? [],
-      moderation_events: moderationEventsRes.data ?? [],
-    };
+    if (String(body?.confirmationPhrase ?? "").trim() !== CONFIRMATION_PHRASE) {
+      return jsonResponse({
+        error: "confirmation_required",
+        message: `Type "${CONFIRMATION_PHRASE}" to confirm.`,
+      }, 400);
+    }
 
-    return jsonResponse(exportPayload, 200, {
-      "Content-Disposition": `attachment; filename="mindnook-export-${userId}.json"`,
+    const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+
+    const deletionResults: Record<string, number> = {};
+
+    async function deleteByUser(table: string) {
+      const { error, count } = await adminClient
+        .from(table)
+        .delete({ count: "exact" })
+        .eq("user_id", userId);
+      if (error) throw new Error(`Failed to delete from ${table}: ${error.message}`);
+      deletionResults[table] = count ?? 0;
+    }
+
+    await deleteByUser("moderation_events");
+    await deleteByUser("explanation_feedback");
+    await deleteByUser("action_feedback");
+    await deleteByUser("escalation_events");
+    await deleteByUser("user_temporal_state");
+    await deleteByUser("user_goals");
+    await deleteByUser("journal_entries");
+
+    return jsonResponse({
+      success: true,
+      user_id: userId,
+      deleted: deletionResults,
+      account_preserved: true,
     });
   } catch (err) {
-    console.error("privacy-export failed:", err);
+    console.error("privacy-delete failed:", err);
     return jsonResponse({ error: "Unexpected server error" }, 500);
   }
 }));
