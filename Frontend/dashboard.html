@@ -322,20 +322,37 @@ function drawChart(data,labels){
   mc.width=mc.offsetWidth||400;mc.height=mc.offsetHeight||130;
   const cx=mc.getContext('2d');const w=mc.width,h=mc.height,pad=18;
   cx.clearRect(0,0,w,h);
-  if(!data||data.length<2){cx.fillStyle=themeVar('--chart-tick');cx.font='300 11px DM Sans';cx.textAlign='center';cx.fillText('Not enough data yet',w/2,h/2);return;}
-  const min=Math.min(...data)-8,max=Math.max(...data)+6;
+  const values=(data||[]).filter(v=>v!=null);
+  if(values.length<2){cx.fillStyle=themeVar('--chart-tick');cx.font='300 11px DM Sans';cx.textAlign='center';cx.fillText('Not enough data yet',w/2,h/2);return;}
+  const min=Math.min(...values)-8,max=Math.max(...values)+6;
   const xStep=(w-pad*2)/(data.length-1);
   const yScale=(v)=>h-pad-(v-min)/(max-min+1)*(h-pad*2);
-  const ps=data.map((v,i)=>({x:pad+i*xStep,y:yScale(v)}));
+  const ps=data.map((v,i)=>({x:pad+i*xStep,y:v==null?null:yScale(v)}));
+  const segments=[];
+  let segment=[];
+  ps.forEach(p=>{
+    if(p.y==null){if(segment.length)segments.push(segment);segment=[];}
+    else segment.push(p);
+  });
+  if(segment.length)segments.push(segment);
+  const trace=(points)=>{
+    cx.beginPath();cx.moveTo(points[0].x,points[0].y);
+    for(let i=1;i<points.length;i++){const cp={x:(points[i-1].x+points[i].x)/2,y:(points[i-1].y+points[i].y)/2};cx.quadraticCurveTo(points[i-1].x,points[i-1].y,cp.x,cp.y);}
+    cx.lineTo(points[points.length-1].x,points[points.length-1].y);
+  };
   const grad=cx.createLinearGradient(0,0,0,h);
   grad.addColorStop(0,themeVar('--gsoft'));grad.addColorStop(1,'rgba(0,0,0,0)');
-  cx.beginPath();cx.moveTo(ps[0].x,ps[0].y);
-  for(let i=1;i<ps.length;i++){const cp={x:(ps[i-1].x+ps[i].x)/2,y:(ps[i-1].y+ps[i].y)/2};cx.quadraticCurveTo(ps[i-1].x,ps[i-1].y,cp.x,cp.y);}
-  cx.lineTo(ps[ps.length-1].x,h);cx.lineTo(ps[0].x,h);cx.closePath();cx.fillStyle=grad;cx.fill();
-  cx.beginPath();cx.moveTo(ps[0].x,ps[0].y);
-  for(let i=1;i<ps.length;i++){const cp={x:(ps[i-1].x+ps[i].x)/2,y:(ps[i-1].y+ps[i].y)/2};cx.quadraticCurveTo(ps[i-1].x,ps[i-1].y,cp.x,cp.y);}
-  cx.strokeStyle=themeVar('--gold2');cx.lineWidth=1.5;cx.stroke();
-  ps.forEach((p,i)=>{cx.fillStyle=i===ps.length-1?themeVar('--gold'):themeVar('--text3');cx.beginPath();cx.arc(p.x,p.y,3,0,Math.PI*2);cx.fill();if(labels&&labels[i]){cx.fillStyle=themeVar('--chart-tick2');cx.font='400 9px DM Sans';cx.textAlign='center';cx.fillText(labels[i],p.x,h-2);}});
+  segments.filter(points=>points.length>1).forEach(points=>{
+    trace(points);
+    cx.lineTo(points[points.length-1].x,h);cx.lineTo(points[0].x,h);cx.closePath();cx.fillStyle=grad;cx.fill();
+    trace(points);
+    cx.strokeStyle=themeVar('--gold2');cx.lineWidth=1.5;cx.stroke();
+  });
+  const lastPoint=segments[segments.length-1].slice(-1)[0];
+  ps.forEach((p,i)=>{
+    if(p.y!=null){cx.fillStyle=p===lastPoint?themeVar('--gold'):themeVar('--text3');cx.beginPath();cx.arc(p.x,p.y,3,0,Math.PI*2);cx.fill();}
+    if(labels&&labels[i]){cx.fillStyle=themeVar('--chart-tick2');cx.font='400 9px DM Sans';cx.textAlign='center';cx.fillText(labels[i],p.x,h-2);}
+  });
 }
 
 function drawBaselineComparisonChart(entries,sentimentBaseline){
@@ -388,7 +405,7 @@ function buildWeekData(entries){
     const d=new Date();d.setDate(d.getDate()-i);
     const ds=d.toDateString();
     const de=entries.filter(e=>new Date(e.created_at).toDateString()===ds);
-    data.push(de.length?Math.round(de.reduce((a,e)=>a+sentimentScore(e.sentiment),0)/de.length):0);
+    data.push(de.length?Math.round(de.reduce((a,e)=>a+sentimentScore(e.sentiment),0)/de.length):null);
     labels.push(['Su','Mo','Tu','We','Th','Fr','Sa'][d.getDay()]);
   }
   return{data,labels};
@@ -396,11 +413,12 @@ function buildWeekData(entries){
 
 function buildMonthData(entries){
   const data=[],labels=[];
+  const tomorrow=new Date();tomorrow.setHours(0,0,0,0);tomorrow.setDate(tomorrow.getDate()+1);
   for(let i=3;i>=0;i--){
-    const ws=new Date();ws.setDate(ws.getDate()-i*7-6);
-    const we=new Date();we.setDate(we.getDate()-i*7);
-    const we2=entries.filter(e=>{const d=new Date(e.created_at);return d>=ws&&d<=we;});
-    data.push(we2.length?Math.round(we2.reduce((a,e)=>a+sentimentScore(e.sentiment),0)/we2.length):0);
+    const start=new Date(tomorrow);start.setDate(start.getDate()-(i+1)*7);
+    const end=new Date(tomorrow);end.setDate(end.getDate()-i*7);
+    const inWindow=entries.filter(e=>{const d=new Date(e.created_at);return d>=start&&d<end;});
+    data.push(inWindow.length?Math.round(inWindow.reduce((a,e)=>a+sentimentScore(e.sentiment),0)/inWindow.length):null);
     labels.push('W'+(4-i));
   }
   return{data,labels};
@@ -416,12 +434,24 @@ function computeStreak(entries){
   return streak;
 }
 
-function computeConsistency(entries,earliestDate){
+function computeConsistency(entries){
   if(!entries.length)return 0;
-  const first=earliestDate?new Date(earliestDate):new Date(entries[entries.length-1].created_at);
-  const totalDays=Math.max(1,Math.ceil((Date.now()-first.getTime())/86400000));
+  const first=new Date(Math.min(...entries.map(e=>new Date(e.created_at).getTime())));
+  first.setHours(0,0,0,0);
+  const today=new Date();today.setHours(0,0,0,0);
+  const totalDays=Math.max(1,Math.round((today-first)/86400000)+1);
   const activeDays=new Set(entries.map(e=>new Date(e.created_at).toDateString())).size;
-  return Math.round((activeDays/totalDays)*100);
+  return Math.min(100,Math.round((activeDays/totalDays)*100));
+}
+
+async function fetchAllEntryDates(userId){
+  const rows=[];
+  for(;;){
+    const{data,error}=await sb.from('journal_entries').select('created_at').eq('user_id',userId).order('created_at',{ascending:false}).range(rows.length,rows.length+999);
+    if(error){console.warn('Could not load entry dates:',error);return null;}
+    if(!data||!data.length)return rows;
+    rows.push(...data);
+  }
 }
 
 function renderMoodBars(entries){
@@ -555,12 +585,11 @@ async function initDashboard(){
   const{data:entries,error}=await sb.from('journal_entries').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(50);
   if(error){console.error(error);document.getElementById('bannerText').textContent='Could not load your entries. Please refresh and try again.';return;}
   allEntries=entries||[];
-  let trueTotal=allEntries.length,earliestDate=null;
+  let trueTotal=allEntries.length,entryDates=allEntries;
   if(allEntries.length){
     const{count}=await sb.from('journal_entries').select('id',{count:'exact',head:true}).eq('user_id',user.id);
     if(typeof count==='number')trueTotal=count;
-    const{data:oldest}=await sb.from('journal_entries').select('created_at').eq('user_id',user.id).order('created_at',{ascending:true}).limit(1).maybeSingle();
-    if(oldest&&oldest.created_at)earliestDate=oldest.created_at;
+    entryDates=await fetchAllEntryDates(user.id)||allEntries;
   }
   const total=allEntries.length;
   if(total===0){
@@ -576,8 +605,8 @@ async function initDashboard(){
   }
   document.getElementById('emptyState').style.display='none';
   document.getElementById('analyticsSection').style.display='block';
-  const streak=computeStreak(allEntries);
-  const consistency=computeConsistency(allEntries,earliestDate);
+  const streak=computeStreak(entryDates);
+  const consistency=computeConsistency(entryDates);
   const avgWords=Math.round(allEntries.reduce((a,e)=>a+(e.word_count||0),0)/total);
   const avgMistakes=(allEntries.reduce((a,e)=>a+(e.mistake_count||0),0)/total).toFixed(1);
   const moodCounts={};
