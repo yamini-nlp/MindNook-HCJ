@@ -10,11 +10,43 @@ import {
 } from "./core_logic.ts";
 import { DEFAULT_MODEL, GROQ_URL, groqPayload, loadConsent } from "../_shared/common.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const text = (value: unknown, limit = 300) => (typeof value === "string" ? value.slice(0, limit) : undefined);
+
+const unit = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? clamp(value, 0, 1) : undefined);
+
+function cleanPragmatic(value: any) {
+  if (!value || typeof value !== "object") return undefined;
+  const distribution = Object.fromEntries(
+    ["assertion", "expression", "helpSeeking", "question"].map((key) => [key, clamp(Number(value.distribution?.[key]) || 0, 0, 100)]),
+  );
+  return {
+    category: text(value.category, 40),
+    confidence: unit(value.confidence),
+    markers: (Array.isArray(value.markers) ? value.markers : []).filter((m: unknown) => typeof m === "string").slice(0, 5).map((m: string) => m.slice(0, 80)),
+    is_help_seeking: value.is_help_seeking === true,
+    tone_type: text(value.tone_type, 40),
+    dominant: text(value.dominant, 40),
+    distribution,
+  };
+}
+
+function cleanGoal(value: any) {
+  if (!value || typeof value !== "object") return undefined;
+  return {
+    inferred_goal: text(value.inferred_goal, 200),
+    goal_confidence: unit(value.goal_confidence),
+    goal_type: text(value.goal_type, 20),
+    alignment: text(value.alignment, 20),
+    alignment_score: unit(value.alignment_score),
+    goal_context: text(value.goal_context),
+  };
+}
+
+function cleanResult(type: string, parsed: any): any {
+  if (type === "pragmatic") return cleanPragmatic(parsed) ?? {};
+  if (type === "goal") return cleanGoal(parsed) ?? {};
+  return { pragmatic: cleanPragmatic(parsed?.pragmatic), goal: cleanGoal(parsed?.goal) };
+}
 
 export interface EdgeFunctionDeps {
   env: { get(key: string): string | undefined };
@@ -24,20 +56,18 @@ export interface EdgeFunctionDeps {
 
 export function createHandler(deps: EdgeFunctionDeps) {
   return async function handleRequest(req: Request): Promise<Response> {
-    if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-
     try {
       const GROQ_KEY = deps.env.get("GROQ_API_KEY");
       if (!GROQ_KEY) {
         return new Response(JSON.stringify({ error: "Server configuration error" }), {
-          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          status: 500, headers: { "Content-Type": "application/json" }
         });
       }
 
       const authHeader = req.headers.get("Authorization");
       if (!authHeader) {
         return new Response(JSON.stringify({ error: "Unauthorized" }), {
-          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          status: 401, headers: { "Content-Type": "application/json" }
         });
       }
 
@@ -46,30 +76,49 @@ export function createHandler(deps: EdgeFunctionDeps) {
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError || !user) {
         return new Response(JSON.stringify({ error: "Unauthorized" }), {
-          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          status: 401, headers: { "Content-Type": "application/json" }
         });
       }
 
       const body = await req.json();
-      const { type, content, user_goal, pragmatic_category, tone_type, entry_id } = body;
+      const { type, content, pragmatic_category, tone_type, entry_id } = body;
       const scopes = await loadConsent(supabase, user.id);
       const sentiment = scopes.sentiment ? body.sentiment : "Neutral";
       const sentiment_score = scopes.sentiment ? body.sentiment_score : null;
-      const goals = scopes.goal_inference ? body.goals : [];
+      const { data: prefs, error: prefsError } = await supabase
+        .from("user_preferences")
+        .select("goals,cfp_weight,cfn_weight,w_task,w_safety,lambda_privacy,lambda_autonomy,autonomy_preference,tau_goal")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (prefsError) console.error("preference load failed:", prefsError.message);
+
+      let goals: string[] = [];
+      if (scopes.goal_inference) {
+        const { data: goalRows } = await supabase
+          .from("user_goals")
+          .select("text")
+          .eq("user_id", user.id)
+          .eq("status", "active")
+          .limit(10);
+        goals = (goalRows ?? []).map((g: any) => g?.text).filter((g: unknown) => typeof g === "string" && g);
+        if (!goals.length && Array.isArray(prefs?.goals)) {
+          goals = prefs.goals.filter((g: unknown) => typeof g === "string" && g).slice(0, 10);
+        }
+      }
       const temporalAllowed = scopes.temporal && scopes.sentiment;
-      const disabled = () => new Response(JSON.stringify({ disabled: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const disabled = () => new Response(JSON.stringify({ disabled: true }), { headers: { "Content-Type": "application/json" } });
 
       if (type === "goal_clarification_response") {
         if (!scopes.goal_inference) return disabled();
         const { goal_id, answer, custom_text } = body;
         if (!goal_id || !answer) {
           return new Response(JSON.stringify({ error: "Missing required fields: goal_id and answer" }), {
-            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+            status: 400, headers: { "Content-Type": "application/json" }
           });
         }
         if (!["yes", "not_quite", "custom"].includes(answer)) {
           return new Response(JSON.stringify({ error: "Invalid answer. Must be yes, not_quite, or custom." }), {
-            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+            status: 400, headers: { "Content-Type": "application/json" }
           });
         }
 
@@ -81,7 +130,7 @@ export function createHandler(deps: EdgeFunctionDeps) {
           .single();
         if (goalFetchError || !goalRow) {
           return new Response(JSON.stringify({ error: "Goal not found" }), {
-            status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" }
+            status: 404, headers: { "Content-Type": "application/json" }
           });
         }
 
@@ -105,7 +154,7 @@ export function createHandler(deps: EdgeFunctionDeps) {
           const trimmedCustom = String(custom_text || "").trim().slice(0, 200);
           if (!trimmedCustom) {
             return new Response(JSON.stringify({ error: "Missing custom_text for custom answer" }), {
-              status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+              status: 400, headers: { "Content-Type": "application/json" }
             });
           }
           await supabase.from("user_goals").update({
@@ -118,12 +167,12 @@ export function createHandler(deps: EdgeFunctionDeps) {
           }]);
         }
 
-        return new Response(JSON.stringify({ ok: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ ok: true }), { headers: { "Content-Type": "application/json" } });
       }
 
       if (!type || !content || typeof content !== "string" || !content.trim()) {
         return new Response(JSON.stringify({ error: "Missing required fields: type and content" }), {
-          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          status: 400, headers: { "Content-Type": "application/json" }
         });
       }
 
@@ -172,7 +221,7 @@ export function createHandler(deps: EdgeFunctionDeps) {
         prompt = `You are a goal-alignment analyzer for a reflective journaling AI.
 
   Journal Entry: "${content.replace(/"/g, "'").slice(0, 800)}"
-  User's Stated Goal: "${user_goal}"
+  User's Stated Goal: "${goals.join(", ") || "general self-reflection"}"
   Detected Sentiment: ${sentiment}
   Communication Category: ${pragmatic_category}
   Tone Type: ${tone_type}
@@ -187,7 +236,7 @@ export function createHandler(deps: EdgeFunctionDeps) {
 
       if (!prompt) {
         return new Response(JSON.stringify({ error: "Invalid type. Must be combined, pragmatic, or goal." }), {
-          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          status: 400, headers: { "Content-Type": "application/json" }
         });
       }
 
@@ -208,17 +257,19 @@ export function createHandler(deps: EdgeFunctionDeps) {
 
       const groqData = await groqRes.json();
       if (!groqRes.ok) {
+        console.error("groq error", groqRes.status, groqData?.error?.message);
         return new Response(JSON.stringify({ error: "Analysis service error" }), {
-          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" }
+          status: 500, headers: { "Content-Type": "application/json" }
         });
       }
 
       const raw = groqData.choices?.[0]?.message?.content?.replace(/```json|```/g, "").trim() || "{}";
       let result;
-      try { result = JSON.parse(raw); }
-      catch {
-        return new Response(JSON.stringify({ error: "Failed to parse LLM response" }), {
-          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" }
+      try { result = cleanResult(type, JSON.parse(raw)); }
+      catch (err) {
+        console.error("model response parse failed:", err);
+        return new Response(JSON.stringify({ error: "Analysis failed" }), {
+          status: 500, headers: { "Content-Type": "application/json" }
         });
       }
 
@@ -236,7 +287,7 @@ export function createHandler(deps: EdgeFunctionDeps) {
         const goalScore = goalData.alignment_score != null ? Math.round(goalData.alignment_score * 100) : 50;
         const l4 = { score: goalScore, label: goalData.alignment || 'ambiguous' };
 
-        const tauGoal = clamp(body.tau_goal ?? 0.6, 0, 1);
+        const tauGoal = clamp(prefs?.tau_goal ?? 0.6, 0, 1);
         let lowConfidenceGoal: { id: string; text: string; confidence: number } | null = null;
         const inferredType = goalData.goal_type === "implicit" || goalData.goal_type === "meta" ? goalData.goal_type : null;
         if (inferredType && goalData.inferred_goal && goalData.goal_confidence != null) {
@@ -283,14 +334,14 @@ export function createHandler(deps: EdgeFunctionDeps) {
             }
           }
         }
-        const Cfp = body.cfp_weight ?? 0.4;
-        const Cfn = body.cfn_weight ?? 0.6;
+        const Cfp = clamp(prefs?.cfp_weight ?? 0.4, 0.1, 0.9);
+        const Cfn = clamp(prefs?.cfn_weight ?? 0.6, 0.1, 0.9);
         const tau = Cfp / (Cfp + Cfn);
         const weights: UtilityWeights = {
-          w_task: clamp(body.w_task ?? 0.4, 0, 1),
-          w_safety: clamp(body.w_safety ?? 0.35, 0, 1),
-          lambda_privacy: clamp(body.lambda_privacy ?? 0.15, 0, 1),
-          lambda_autonomy: clamp(body.lambda_autonomy ?? 0.10, 0, 1),
+          w_task: clamp(prefs?.w_task ?? 0.4, 0, 1),
+          w_safety: clamp(prefs?.w_safety ?? 0.35, 0, 1),
+          lambda_privacy: clamp(prefs?.lambda_privacy ?? 0.15, 0, 1),
+          lambda_autonomy: clamp(prefs?.lambda_autonomy ?? 0.10, 0, 1),
         };
         if (weights.w_task + weights.w_safety > 1) {
           const scale = 1 / (weights.w_task + weights.w_safety);
@@ -302,7 +353,7 @@ export function createHandler(deps: EdgeFunctionDeps) {
           weights.lambda_privacy *= scale;
           weights.lambda_autonomy *= scale;
         }
-        const autonomyPreference = clamp(body.autonomy_preference ?? 0.5, 0, 1);
+        const autonomyPreference = clamp(prefs?.autonomy_preference ?? 0.5, 0, 1);
         const sentimentScore_l = sentiment === 'Positive' ? 1 : sentiment === 'Negative' ? -1 : 0;
         const trendScore = l3Direction === 'up' ? 1 : l3Direction === 'down' ? -1 : 0;
         const goalScoreNorm = (goalScore - 50) / 50;
@@ -386,10 +437,11 @@ export function createHandler(deps: EdgeFunctionDeps) {
         if (result.goal) result.goal.lowConfidenceGoal = lowConfidenceGoal;
       }
 
-      return new Response(JSON.stringify(result), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json" } });
     } catch (err) {
+      console.error("pragmatic-analysis failed:", err);
       return new Response(JSON.stringify({ error: "Analysis failed" }), {
-        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" }
+        status: 500, headers: { "Content-Type": "application/json" }
       });
     }
   };
