@@ -141,6 +141,43 @@
     });
   };
 
+  async function currentUserId() {
+    var res = await sb.auth.getSession();
+    return res.data.session ? res.data.session.user.id : null;
+  }
+
+  window.mnGetConsent = async function () {
+    var keys = ['sentiment', 'pragmatic', 'temporal', 'goal_inference', 'ai_full_history'];
+    var scopes = {};
+    try {
+      var userId = await currentUserId();
+      if (!userId) throw new Error('no_session');
+      var res = await sb.from('user_consent_scopes').select(keys.join(',')).eq('user_id', userId).maybeSingle();
+      if (res.error) throw res.error;
+      keys.forEach(function (key) { scopes[key] = !res.data || res.data[key] !== false; });
+    } catch (e) {
+      keys.forEach(function (key) { scopes[key] = false; });
+    }
+    window.MindNookConsentScopes = scopes;
+    return scopes;
+  };
+
+  window.mnGetCountry = async function () {
+    try {
+      var userId = await currentUserId();
+      if (userId) {
+        var res = await sb.from('user_preferences').select('country').eq('user_id', userId).maybeSingle();
+        if (res.data && res.data.country) {
+          localStorage.setItem('mindnook_country', res.data.country);
+          return res.data.country;
+        }
+      }
+    } catch (e) {
+      console.warn('Could not load country:', e);
+    }
+    return localStorage.getItem('mindnook_country') || 'international';
+  };
+
   window.mnRequireUser = function () {
     if (!window.__user) {
       sendToLogin();
