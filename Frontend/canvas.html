@@ -709,7 +709,7 @@
                         mnStore.setItem('mindnook_last_entry_id',savedEntryId);
                         try{
                             const muUser=analysis.sentimentBaseline?.muUser??null;
-                            if(consent.temporal&&consent.sentiment){
+                            if(window.MindNookLSTM&&window.MindNookLSTM.MODEL_TRAINED&&consent.temporal&&consent.sentiment){
                             fetch(`${SUPABASE_URL}/functions/v1/temporal-lstm`,{
                                 method:'POST',
                                 headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
@@ -805,20 +805,6 @@
             }
         }
 
-        async function checkUnacknowledgedEscalation(session){
-            if(!session||!supabaseClient)return;
-            try{
-                const{data}=await supabaseClient.from('escalation_events').select('id').eq('user_id',session.user.id).eq('type','acute').eq('acknowledged',false).limit(1);
-                if(data&&data.length&&window.MindNookCrisisBanner){
-                    const countryCode=await window.mnGetCountry();
-                    const resource=await window.MindNookCrisisBanner.loadResource(countryCode);
-                    window.MindNookCrisisBanner.renderAcuteBanner(resource,async()=>{
-                        try{await supabaseClient.from('escalation_events').update({acknowledged:true}).eq('user_id',session.user.id).eq('type','acute').eq('acknowledged',false);}catch(e){}
-                    });
-                }
-            }catch(e){}
-        }
-
         let patternPending=false;
         async function checkPatternEscalation(l3,l5,session){
             if(!l3||!l5||!session||!supabaseClient)return;
@@ -843,7 +829,6 @@
                 try{await window.MindNookBaseline.loadConsentScopes(supabaseClient,session.user.id);}catch(e){}
                 try{await window.MindNookBaseline.syncGoalsFromSupabase(supabaseClient,session.user.id);}catch(e){}
             }
-            await checkUnacknowledgedEscalation(session);
             initCanvas();
         }
 
