@@ -8,6 +8,10 @@ window.MindNookBaseline = (function () {
     ai_full_history: true,
   };
 
+  function store() {
+    return (typeof window !== 'undefined' && window.mnStore) || localStorage;
+  }
+
   function getConsentScopes(consent) {
     const source = consent || (typeof window !== 'undefined' ? window.MindNookConsentScopes : null) || {};
     return {
@@ -174,7 +178,7 @@ window.MindNookBaseline = (function () {
   }
 
   function getTauGoal() {
-    const stored = parseFloat(localStorage.getItem('mindnook_tau_goal'));
+    const stored = parseFloat(store().getItem('mindnook_tau_goal'));
     return Number.isFinite(stored) ? Math.max(0, Math.min(1, stored)) : 0.6;
   }
 
@@ -196,10 +200,10 @@ window.MindNookBaseline = (function () {
     const activeTypedGoals = hasTypedGoals ? typedGoals.filter(g => g && g.status === 'active') : null;
     const storedGoals = hasTypedGoals
       ? activeTypedGoals.map(g => g.text)
-      : JSON.parse(localStorage.getItem('mindnook_goals') || '[]');
+      : JSON.parse(store().getItem('mindnook_goals') || '[]');
     const lowConfidenceGoal = hasTypedGoals ? pickLowConfidenceGoal(typedGoals) : null;
-    const storedEmotions = JSON.parse(localStorage.getItem('mindnook_emotions') || '[]');
-    const stressLevel = parseInt(localStorage.getItem('mindnook_stress') || '5');
+    const storedEmotions = JSON.parse(store().getItem('mindnook_emotions') || '[]');
+    const stressLevel = parseInt(store().getItem('mindnook_stress') || '5');
     if (!storedGoals.length) {
       const base = { score: null, label: 'No goals set', detail: 'Complete onboarding to enable goal alignment.' };
       return lowConfidenceGoal ? { ...base, lowConfidenceGoal } : base;
@@ -329,10 +333,10 @@ window.MindNookBaseline = (function () {
       lambda_privacy: userPreferences?.lambda_privacy ?? 0.15,
       lambda_autonomy: userPreferences?.lambda_autonomy ?? 0.10,
     };
-    const Cfp = userPreferences?.cfp_weight ?? parseFloat(localStorage.getItem('mindnook_cfp') || '0.4');
-    const Cfn = userPreferences?.cfn_weight ?? parseFloat(localStorage.getItem('mindnook_cfn') || '0.6');
+    const Cfp = userPreferences?.cfp_weight ?? parseFloat(store().getItem('mindnook_cfp') || '0.4');
+    const Cfn = userPreferences?.cfn_weight ?? parseFloat(store().getItem('mindnook_cfn') || '0.6');
     const tau = Cfp / (Cfp + Cfn);
-    const autonomyPreference = userPreferences?.autonomy_preference ?? parseFloat(localStorage.getItem('mindnook_autonomy_pref') || '0.5');
+    const autonomyPreference = userPreferences?.autonomy_preference ?? parseFloat(store().getItem('mindnook_autonomy_pref') || '0.5');
     const sentimentScore = effectiveL1.sentiment === 'Positive' ? 1 : effectiveL1.sentiment === 'Negative' ? -1 : 0;
     const trendScore = effectiveL3.direction === 'up' ? 1 : effectiveL3.direction === 'down' ? -1 : 0;
     const goalScore = effectiveL4.score != null ? (effectiveL4.score - 50) / 50 : 0;
@@ -487,7 +491,7 @@ ${trendRule}
   }
 
   async function syncGoalsFromSupabase(supabaseClient, userId) {
-    const localGoals = JSON.parse(localStorage.getItem('mindnook_goals') || '[]');
+    const localGoals = JSON.parse(store().getItem('mindnook_goals') || '[]');
     if (localGoals.length > 0) return localGoals;
     try {
       const { data, error } = await supabaseClient
@@ -496,14 +500,14 @@ ${trendRule}
         .eq('user_id', userId)
         .single();
       if (!error && data?.goals) {
-        localStorage.setItem('mindnook_goals', JSON.stringify(data.goals));
-        if (data.cfp_weight != null) localStorage.setItem('mindnook_cfp', String(data.cfp_weight));
-        if (data.cfn_weight != null) localStorage.setItem('mindnook_cfn', String(data.cfn_weight));
-        if (data.w_task != null) localStorage.setItem('mindnook_w_task', String(data.w_task));
-        if (data.w_safety != null) localStorage.setItem('mindnook_w_safety', String(data.w_safety));
-        if (data.lambda_privacy != null) localStorage.setItem('mindnook_lambda_privacy', String(data.lambda_privacy));
-        if (data.lambda_autonomy != null) localStorage.setItem('mindnook_lambda_autonomy', String(data.lambda_autonomy));
-        if (data.autonomy_preference != null) localStorage.setItem('mindnook_autonomy_pref', String(data.autonomy_preference));
+        store().setItem('mindnook_goals', JSON.stringify(data.goals));
+        if (data.cfp_weight != null) store().setItem('mindnook_cfp', String(data.cfp_weight));
+        if (data.cfn_weight != null) store().setItem('mindnook_cfn', String(data.cfn_weight));
+        if (data.w_task != null) store().setItem('mindnook_w_task', String(data.w_task));
+        if (data.w_safety != null) store().setItem('mindnook_w_safety', String(data.w_safety));
+        if (data.lambda_privacy != null) store().setItem('mindnook_lambda_privacy', String(data.lambda_privacy));
+        if (data.lambda_autonomy != null) store().setItem('mindnook_lambda_autonomy', String(data.lambda_autonomy));
+        if (data.autonomy_preference != null) store().setItem('mindnook_autonomy_pref', String(data.autonomy_preference));
         return data.goals;
       }
     } catch (e) { console.warn('Goal sync failed:', e); }
