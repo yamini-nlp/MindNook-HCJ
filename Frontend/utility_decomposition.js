@@ -75,6 +75,7 @@ window.MindNookUtility = (function () {
 
   return {
     ACTIONS,
+    WEIGHTS_CONFIGURABLE: true,
     computeAppropriateness,
     computeSafety,
     computePrivacyCost,
