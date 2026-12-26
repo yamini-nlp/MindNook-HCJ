@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS user_goals (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID REFERENCES auth.users(id),
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
   text TEXT NOT NULL,
   type TEXT NOT NULL DEFAULT 'explicit' CHECK (type IN ('explicit','implicit','meta')),
   confidence FLOAT DEFAULT 1.0,
