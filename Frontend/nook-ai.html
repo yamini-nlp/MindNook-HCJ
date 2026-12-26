@@ -10,6 +10,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="env.js"></script>
 <script src="auth.js"></script>
+<script src="sentiment_lexicon.js"></script>
 <script src="a11y_utils.js"></script>
 <script src="app.js"></script>
 <script src="hyperbole_lexicon.js"></script>
@@ -307,8 +308,8 @@ function buildSidebar(entries,totalCount){
   const wordFreq={};
   allEmotionWords.forEach(w=>{if(w)wordFreq[w]=(wordFreq[w]||0)+1;});
   const topThemes=Object.entries(wordFreq).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([w])=>w);
-  const posWords=new Set(['happy','joy','grateful','love','hope','peace','calm','proud','excited','inspired','wonderful','great','good','beautiful','blessed','cheerful','satisfied','bright','thrilled','confident','fulfilled','grow','success','progress']);
-  const negWords=new Set(['sad','angry','tired','stress','worried','fear','lonely','hurt','struggle','hopeless','anxious','frustrated','overwhelmed','exhausted','upset','depressed','terrible','awful','miserable','disappointed','confused','helpless','broken','grief','regret','shame','guilt']);
+  const posWords=window.MindNookSentiment.POSITIVE;
+  const negWords=window.MindNookSentiment.NEGATIVE;
   const tagsEl=document.getElementById('themeTags');
   if(topThemes.length===0){tagsEl.innerHTML='<span class="theme-tag neu">Write more to reveal themes</span>';return;}
   tagsEl.replaceChildren(...topThemes.map(w=>window.mnEl('span',`theme-tag ${posWords.has(w)?'pos':negWords.has(w)?'neg':'neu'}`,w)));
@@ -327,20 +328,6 @@ async function handleAcuteRisk(acuteResult){
   if(session&&sb){
     try{await sb.from('escalation_events').insert([{user_id:session.user.id,type:'acute',confidence:acuteResult.confidence,acknowledged:false}]);}catch(e){}
   }
-}
-
-async function checkUnacknowledgedEscalation(){
-  if(!session||!sb)return;
-  try{
-    const{data}=await sb.from('escalation_events').select('id').eq('user_id',session.user.id).eq('type','acute').eq('acknowledged',false).limit(1);
-    if(data&&data.length&&window.MindNookCrisisBanner){
-      const countryCode=await window.mnGetCountry();
-      const resource=await window.MindNookCrisisBanner.loadResource(countryCode);
-      window.MindNookCrisisBanner.renderAcuteBanner(resource,async()=>{
-        try{await sb.from('escalation_events').update({acknowledged:true}).eq('user_id',session.user.id).eq('type','acute').eq('acknowledged',false);}catch(e){}
-      });
-    }
-  }catch(e){}
 }
 
 async function replyWithSafety(msg){
@@ -535,7 +522,6 @@ async function init(){
   if(window.MindNookBaseline){
     consentScopes=await window.MindNookBaseline.loadConsentScopes(sb,user.id);
   }
-  await checkUnacknowledgedEscalation();
   await checkWeightAdjustmentNotice();
   if(window.MindNookBaseline){
     await window.MindNookBaseline.syncGoalsFromSupabase(sb,user.id);
