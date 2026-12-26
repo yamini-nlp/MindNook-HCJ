@@ -120,6 +120,7 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
 const sb=window.__sb;
 const SI={Positive:'↑',Negative:'↓',Neutral:'→'};
 let lastEntries=[];
+let moodChartInst=null;
 function themeVar(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim();}
 document.addEventListener('mindnook:themechange',function(){
 if(lastEntries.length)buildMoodChart(lastEntries);
@@ -138,7 +139,8 @@ const slice=[...entries].reverse().slice(-20);
 const labels=slice.map(e=>new Date(e.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}));
 const sentVal=s=>s==='Positive'?2:s==='Neutral'?1:0;
 const data=slice.map(e=>sentVal(e.sentiment));
-new Chart(document.getElementById('moodChart'),{
+if(moodChartInst)moodChartInst.destroy();
+moodChartInst=new Chart(document.getElementById('moodChart'),{
 type:'line',
 data:{labels,datasets:[{
 data,
