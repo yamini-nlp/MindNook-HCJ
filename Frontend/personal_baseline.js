@@ -168,7 +168,7 @@ window.MindNookBaseline = (function () {
       return { disabled: true, label: 'disabled', direction: 'neutral', slope: 0, variance: 0, scores: [], attentionWeights: [], method: 'consent-disabled' };
     }
     if (!entries || entries.length < 3) return classifyTemporalTrendFallback(entries);
-    if (!ctx || !window.MindNookLSTM) return classifyTemporalTrendFallback(entries);
+    if (!ctx || !window.MindNookLSTM || !window.MindNookLSTM.MODEL_TRAINED) return classifyTemporalTrendFallback(entries);
     try {
       return await window.MindNookLSTM.callTemporalLSTM(ctx, entries);
     } catch (e) {
@@ -408,7 +408,6 @@ window.MindNookBaseline = (function () {
   }
 
   function applyEthicalFilter(action, entries, analysisResult, layerContext) {
-    const harmful = new Set(['clinical_diagnosis', 'medical_advice']);
     const wantsDetails = !!(layerContext && layerContext.returnDetails);
     function finalize(finalAction, guardInfo) {
       if (wantsDetails) {
@@ -420,7 +419,6 @@ window.MindNookBaseline = (function () {
       }
       return finalAction;
     }
-    if (harmful.has(action)) return finalize('reflect', null);
     if (!entries || entries.length < 3) {
       if (action === 'intervene') return finalize('support', null);
     }
