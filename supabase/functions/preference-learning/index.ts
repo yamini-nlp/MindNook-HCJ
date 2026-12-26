@@ -24,6 +24,24 @@ const DEFAULT_WEIGHTS = {
   cfn_weight: 0.6,
 };
 
+const PRESET_WEIGHTS: Record<string, { cfp_weight: number; cfn_weight: number }> = {
+  minimal: { cfp_weight: 0.6, cfn_weight: 0.4 },
+  balanced: { cfp_weight: 0.4, cfn_weight: 0.6 },
+  proactive: { cfp_weight: 0.25, cfn_weight: 0.75 },
+};
+
+function chosenCalibration(row: any) {
+  const chosen: Record<string, number> = {
+    ...DEFAULT_WEIGHTS,
+    ...(PRESET_WEIGHTS[row?.intervention_preference] ?? {}),
+  };
+  for (const key of Object.keys(DEFAULT_WEIGHTS)) {
+    const value = row?.calibration_baseline?.[key];
+    if (typeof value === "number" && Number.isFinite(value)) chosen[key] = value;
+  }
+  return chosen;
+}
+
 const OVER_INTERVENTION_ACTIONS = new Set(["intervene", "support"]);
 const UNDER_INTERVENTION_ACTIONS = new Set(["affirm", "reflect"]);
 
@@ -74,21 +92,35 @@ serve(withCors(async (req) => {
 
     const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
+    const { data: stateRow, error: stateError } = await adminClient
+      .from("user_preferences")
+      .select("calibration_baseline, intervention_preference, feedback_reset_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (stateError) {
+      return jsonResponse({ error: "Failed to load current preferences" }, 500);
+    }
+
     if (body.revert) {
+      const weights = chosenCalibration(stateRow);
       const { error: revertError } = await adminClient
         .from("user_preferences")
-        .update({ ...DEFAULT_WEIGHTS, weights_last_adjusted_at: null })
+        .update({ ...weights, weights_last_adjusted_at: null, feedback_reset_at: new Date().toISOString() })
         .eq("user_id", userId);
       if (revertError) {
         return jsonResponse({ error: "Failed to revert weights" }, 500);
       }
-      return jsonResponse({ success: true, reverted: true, weights: DEFAULT_WEIGHTS });
+      return jsonResponse({ success: true, reverted: true, weights });
     }
 
-    const { data: feedbackRows, error: feedbackError } = await adminClient
+    let feedbackQuery = adminClient
       .from("action_feedback")
       .select("action, rating, created_at")
-      .eq("user_id", userId)
+      .eq("user_id", userId);
+    if (stateRow?.feedback_reset_at) {
+      feedbackQuery = feedbackQuery.gte("created_at", stateRow.feedback_reset_at);
+    }
+    const { data: feedbackRows, error: feedbackError } = await feedbackQuery
       .order("created_at", { ascending: false })
       .limit(FEEDBACK_WINDOW);
 

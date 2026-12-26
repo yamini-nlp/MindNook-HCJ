@@ -475,8 +475,7 @@ async function init(){
                 if(dbEntry.layer4_goal)a.goalAlignment=window.MindNookBaseline?window.MindNookBaseline.normalizeGoalAlignment(dbEntry.layer4_goal):dbEntry.layer4_goal;
                 if(dbEntry.layer5_action)a.utilityScore=dbEntry.layer5_action;
                 if(dbEntry.layer5_breakdown)a.utilityScoreBreakdown=dbEntry.layer5_breakdown;
-                if(dbEntry.layer3_temporal)a.temporalTrend={...dbEntry.layer3_temporal,attentionContributors:dbEntry.layer3_attention||[]};
-                if(dbEntry.layer3_probabilities)a.temporalProbabilities=dbEntry.layer3_probabilities;
+                if(dbEntry.layer3_temporal)a.temporalTrend=dbEntry.layer3_temporal;
                 if(dbEntry.sentiment)a.sentiment=dbEntry.sentiment;
                 if(dbEntry.word_count)a.wordCount=dbEntry.word_count;
                 if(dbEntry.sentence_count)a.sentenceCount=dbEntry.sentence_count;

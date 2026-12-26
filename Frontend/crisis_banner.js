@@ -70,6 +70,7 @@ window.MindNookCrisisBanner = (function () {
     dismissBtn.style.outlineOffset = '2px';
     const activate = () => {
       card.remove();
+      acknowledgePattern();
       if (typeof onDismiss === 'function') onDismiss();
     };
     if (window.MindNookA11y) {
@@ -77,6 +78,25 @@ window.MindNookCrisisBanner = (function () {
     } else {
       dismissBtn.onclick = activate;
     }
+  }
+
+  async function acknowledgePattern() {
+    const sb = window.__sb;
+    const user = window.__user;
+    if (!sb || !user) return;
+    try {
+      await sb.from('escalation_events').update({ acknowledged: true }).eq('user_id', user.id).eq('type', 'pattern').eq('acknowledged', false);
+    } catch (e) {}
+  }
+
+  async function checkPendingPattern() {
+    const sb = window.__sb;
+    const user = window.__user;
+    if (!sb || !user || typeof document === 'undefined' || !document.getElementById('mnPatternHost')) return;
+    try {
+      const { data } = await sb.from('escalation_events').select('id').eq('user_id', user.id).eq('type', 'pattern').eq('acknowledged', false).limit(1);
+      if (data && data.length) renderPatternCard('mnPatternHost');
+    } catch (e) {}
   }
 
   async function checkUnacknowledged() {
@@ -95,12 +115,15 @@ window.MindNookCrisisBanner = (function () {
     } catch (e) {}
   }
 
-  return { loadResource, renderAcuteBanner, renderPatternCard, checkUnacknowledged };
+  return { loadResource, renderAcuteBanner, renderPatternCard, checkPendingPattern, checkUnacknowledged };
 })();
 
 (function () {
   if (!window.addEventListener) return;
-  const check = () => window.MindNookCrisisBanner.checkUnacknowledged();
+  const check = () => {
+    window.MindNookCrisisBanner.checkUnacknowledged();
+    window.MindNookCrisisBanner.checkPendingPattern();
+  };
   const whenParsed = () => {
     if (typeof document !== 'undefined' && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check, { once: true });
     else check();

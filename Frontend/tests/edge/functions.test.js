@@ -1,6 +1,6 @@
 import { fakeSupabase, loadFunction, post } from '../support/edge.mjs';
 
-const names = ['analyze-journal', 'preference-learning', 'privacy-delete', 'privacy-export', 'research-metrics', 'temporal-lstm', 'user-history'];
+const names = ['analyze-journal', 'preference-learning', 'privacy-delete', 'privacy-export', 'research-metrics', 'user-history'];
 
 describe('authentication', () => {
   it.each(names)('%s rejects a request without a token', async (name) => {
@@ -44,9 +44,15 @@ describe('preference-learning', () => {
     expect(json.reason).toBe('no_new_complaint');
   });
 
-  it('reverts to the defaults', async () => {
+  it('reverts to the defaults when no calibration is stored', async () => {
     const { json } = await run({}, { revert: true });
     expect(json.weights.w_task).toBe(0.4);
+  });
+
+  it('reverts to the chosen calibration', async () => {
+    const user_preferences = [{ calibration_baseline: { cfp_weight: 0.25, cfn_weight: 0.75 } }];
+    const { json } = await run({ user_preferences }, { revert: true });
+    expect(json.weights).toMatchObject({ cfp_weight: 0.25, cfn_weight: 0.75 });
   });
 });
 

@@ -118,7 +118,7 @@ window.MindNookBaseline = (function () {
   }
 
   function classifyTemporalTrendFallback(entries) {
-    if (!entries || entries.length < 3) return { label: 'insufficient data', direction: 'neutral', slope: 0, variance: 0, scores: [], attentionWeights: [], method: 'multi-window-regression' };
+    if (!entries || entries.length < 3) return { label: 'insufficient data', direction: 'neutral', slope: 0, variance: 0, scores: [], method: 'multi-window-regression' };
     const scores = entries.slice(0, 20).reverse().map(e => computeNumericSentimentScore(e));
     const slope = computeOLSSlope(scores);
     const variance = computeVariance(scores);
@@ -145,17 +145,12 @@ window.MindNookBaseline = (function () {
       label = 'stable';
       direction = 'neutral';
     }
-    const attentionWeights = scores.map((_, i) => {
-      const expSum = scores.reduce((a, _, j) => a + Math.exp(j / scores.length), 0);
-      return Math.exp(i / scores.length) / expSum;
-    });
     return {
       label,
       slope: +slope.toFixed(2),
       variance: +variance.toFixed(1),
       direction,
       scores,
-      attentionWeights,
       shortMean: +shortMean.toFixed(1),
       longMean: +longMean.toFixed(1),
       method: 'multi-window-regression'
@@ -165,16 +160,9 @@ window.MindNookBaseline = (function () {
   async function classifyTemporalTrend(entries, ctx) {
     const scopes = getConsentScopes(ctx && ctx.consent);
     if (!scopes.temporal) {
-      return { disabled: true, label: 'disabled', direction: 'neutral', slope: 0, variance: 0, scores: [], attentionWeights: [], method: 'consent-disabled' };
+      return { disabled: true, label: 'disabled', direction: 'neutral', slope: 0, variance: 0, scores: [], method: 'consent-disabled' };
     }
-    if (!entries || entries.length < 3) return classifyTemporalTrendFallback(entries);
-    if (!ctx || !window.MindNookLSTM || !window.MindNookLSTM.MODEL_TRAINED) return classifyTemporalTrendFallback(entries);
-    try {
-      return await window.MindNookLSTM.callTemporalLSTM(ctx, entries);
-    } catch (e) {
-      console.warn('LSTM temporal classification failed, using fallback:', e.message);
-      return classifyTemporalTrendFallback(entries);
-    }
+    return classifyTemporalTrendFallback(entries);
   }
 
   function getTauGoal() {
@@ -439,62 +427,22 @@ window.MindNookBaseline = (function () {
     return finalize(action, null);
   }
 
-  function buildDynamicSystemPrompt(l1, l2, l3, l4, l5, journalContext, consent) {
-    const scopes = getConsentScopes(consent);
-    const toneMap = {
-      affirm: 'Be warm and celebratory. Reinforce what the user is doing well.',
-      encourage: 'Be gently encouraging. Acknowledge progress while staying grounded.',
-      reflect: 'Be neutral and thoughtful. Answer what they asked directly using their journal data, then invite further exploration only if it fits naturally.',
-      support: 'Be empathetic and careful. Acknowledge difficulty without amplifying it.',
-      intervene: 'Be compassionate and grounding. Gently help the user reframe toward possibility. Never provide clinical diagnoses or medical advice. If persistent distress is detected over multiple entries, gently encourage seeking appropriate support.',
-    };
-    const safeAction = toneMap[l5.action] ? l5.action : 'reflect';
-    const style = String(l2.dominant || '').replace(/_/g, '-');
-    const sentimentLine = scopes.sentiment
-      ? `- Sentiment: ${l1.sentiment || 'Neutral'} (positive words: ${l1.positiveWordCount || 0}, negative: ${l1.negativeWordCount || 0})`
-      : '- Sentiment: disabled by user consent settings';
-    const styleLine = scopes.pragmatic
-      ? `- Communication style: ${l2.dominant} (${JSON.stringify(l2.distribution)})`
-      : '- Communication style: disabled by user consent settings';
-    const trendLine = scopes.temporal
-      ? `- Trend: ${l3.label} (slope: ${l3.slope}, direction: ${l3.direction}, method: ${l3.method || 'regression'})`
-      : '- Trend: disabled by user consent settings';
-    const goalLine = scopes.goal_inference
-      ? `- Goal state: ${l4.label} (score: ${l4.score}/100) — Goals: ${(l4.goals || []).join(', ')}`
-      : '- Goal state: disabled by user consent settings';
-    const historyHeader = scopes.ai_full_history
-      ? 'USER JOURNAL CONTEXT:'
-      : 'USER JOURNAL CONTEXT (session-only — full history access is disabled by the user):';
-    const styleRule = scopes.pragmatic
-      ? `- Respond specifically to the user's communication style (${style}): ${style === 'request' ? 'fulfill their request directly and specifically using the data above; do not ask a clarifying question first' : style === 'question' ? 'answer their question directly' : style === 'help-seeking' ? 'offer concrete support' : style === 'expression' ? 'validate and reflect' : 'engage thoughtfully with their assertion'}`
-      : '- Communication-style analysis is disabled; respond naturally to what the user wrote without inferring a category';
-    const trendRule = scopes.temporal
-      ? `- Reference the trend (${l3.label}) where relevant`
-      : '- Trend analysis is disabled; do not reference longitudinal patterns';
-    return `You are Nook AI, an emotionally intelligent reflective companion.
+  const PREFERENCE_KEYS = {
+    cfp_weight: 'mindnook_cfp',
+    cfn_weight: 'mindnook_cfn',
+    w_task: 'mindnook_w_task',
+    w_safety: 'mindnook_w_safety',
+    lambda_privacy: 'mindnook_lambda_privacy',
+    lambda_autonomy: 'mindnook_lambda_autonomy',
+    autonomy_preference: 'mindnook_autonomy_pref',
+    tau_goal: 'mindnook_tau_goal',
+  };
 
-CURRENT STATE ANALYSIS:
-${sentimentLine}
-${styleLine}
-${trendLine}
-${goalLine}
-- Recommended response: ${safeAction} (utility: ${l5.utility})
-- Context-collapse guard: ${(l5.contextCollapseGuard && l5.contextCollapseGuard.possibleHyperbole) ? 'possible_hyperbole detected, response downgraded from intervene' : 'none'}
-
-RESPONSE DIRECTIVE: ${toneMap[safeAction] || toneMap.reflect}
-
-${historyHeader}
-${journalContext}
-
-Rules:
-${styleRule}
-${trendRule}
-- If the CURRENT STATE ANALYSIS and journal context above are enough to answer, answer directly and specifically; only ask a clarifying question if the request truly cannot be addressed with the available data, and never ask more than one clarifying question before attempting a substantive answer
-- State patterns and impressions tentatively (e.g. "tends to", "often", "seems to") rather than as flat, absolute facts about the user
-- Keep responses 2–4 paragraphs unless the question genuinely requires more
-- Never give medical or clinical advice. Never diagnose.
-- Sound like you have read every entry carefully
-- If the user has shown persistently negative entries over 3 or more weeks, gently acknowledge this and encourage them to speak with someone they trust`;
+  function storePreferences(values) {
+    if (!values) return;
+    Object.entries(PREFERENCE_KEYS).forEach(([column, key]) => {
+      if (values[column] != null) store().setItem(key, String(values[column]));
+    });
   }
 
   async function syncGoalsFromSupabase(supabaseClient, userId) {
@@ -502,24 +450,16 @@ ${trendRule}
     try {
       const { data, error } = await supabaseClient
         .from('user_preferences')
-        .select('goals, cfp_weight, cfn_weight, w_task, w_safety, lambda_privacy, lambda_autonomy, autonomy_preference')
+        .select('goals, cfp_weight, cfn_weight, w_task, w_safety, lambda_privacy, lambda_autonomy, autonomy_preference, tau_goal, initial_emotions, stress_level')
         .eq('user_id', userId)
         .maybeSingle();
       if (error || !data) return localGoals;
       const goals = Array.isArray(data.goals) ? data.goals : [];
       store().setItem('mindnook_goals', JSON.stringify(goals));
-      const keys = {
-        cfp_weight: 'mindnook_cfp',
-        cfn_weight: 'mindnook_cfn',
-        w_task: 'mindnook_w_task',
-        w_safety: 'mindnook_w_safety',
-        lambda_privacy: 'mindnook_lambda_privacy',
-        lambda_autonomy: 'mindnook_lambda_autonomy',
-        autonomy_preference: 'mindnook_autonomy_pref',
-      };
-      Object.entries(keys).forEach(([column, key]) => {
-        if (data[column] != null) store().setItem(key, String(data[column]));
-      });
+      store().setItem('mindnook_emotions', JSON.stringify(Array.isArray(data.initial_emotions) ? data.initial_emotions : []));
+      if (data.stress_level != null) store().setItem('mindnook_stress', String(data.stress_level));
+      else store().removeItem('mindnook_stress');
+      storePreferences(data);
       return goals;
     } catch (e) {
       console.warn('Goal sync failed:', e);
@@ -567,8 +507,7 @@ ${trendRule}
     }
 
     if (l3 && l3.label && l3.label !== 'insufficient data' && TREND_PHRASE_MAP[l3.label]) {
-      const attentionPhrase = (l3.attentionContributors && l3.attentionContributors.length) ? ' A few earlier entries weighed most heavily in that read.' : '';
-      sentences.push(`Looking at your recent entries, things seem to be ${TREND_PHRASE_MAP[l3.label]}.${attentionPhrase}`);
+      sentences.push(`Looking at your recent entries, things seem to be ${TREND_PHRASE_MAP[l3.label]}.`);
     }
 
     if (l4 && l4.label && l4.label !== 'No goals set') {
@@ -609,9 +548,9 @@ ${trendRule}
     contextCollapseGuard,
     buildUtilityScore,
     applyEthicalFilter,
-    buildDynamicSystemPrompt,
     buildExplanation,
     syncGoalsFromSupabase,
+    storePreferences,
   };
 })();
 if (typeof module !== 'undefined' && module.exports) { module.exports = window.MindNookBaseline; }

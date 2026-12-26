@@ -12,6 +12,11 @@
 <script src="env.js"></script>
 <script src="auth.js"></script>
 <script src="app.js"></script>
+<script src="hyperbole_lexicon.js"></script>
+<script src="baseline_constants.js"></script>
+<script src="personal_baseline.js"></script>
+<script src="utility_decomposition.js"></script>
+<script src="entry_layers.js"></script>
 <script src="crisis_screen.js"></script>
 <script src="crisis_banner.js"></script>
 <link rel="stylesheet" href="sidebar_nav.css">
@@ -235,7 +240,9 @@ const row=window.mnEl('div',`entry-row ${s}`);
 row.tabIndex=0;
 row.setAttribute('role','button');
 const left=window.mnEl('div','entry-left');
-left.append(window.mnEl('div','entry-date-main',d.main),window.mnEl('div','entry-date-sub',d.sub));
+const meta=entry.metadata||{};
+const mark=meta.analysis_stale?' · Edited, analysis outdated':meta.edited_at?' · Edited':'';
+left.append(window.mnEl('div','entry-date-main',d.main),window.mnEl('div','entry-date-sub',d.sub+mark));
 row.append(left,window.mnEl('span',`badge ${s}`,`${SI[s]||'→'} ${s}`));
 row.addEventListener('click',()=>openEntry(entry));
 row.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openEntry(entry);}});
@@ -267,6 +274,33 @@ try{await sb.from('escalation_events').update({acknowledged:true}).eq('user_id',
 });
 try{await sb.from('escalation_events').insert([{user_id:userId,type:'acute',confidence:result.confidence,acknowledged:false}]);}catch(e){}
 }
+async function reanalyzeEntry(entry,text,user){
+const layersApi=window.MindNookEntryLayers;
+const{data:{session}}=await sb.auth.getSession();
+await window.MindNookBaseline.loadConsentScopes(sb,user.id);
+await window.MindNookBaseline.syncGoalsFromSupabase(sb,user.id);
+const consent=await window.mnGetConsent();
+const analysis=await layersApi.requestAnalysis(window._env.SUPABASE_URL,session.access_token,text);
+layersApi.applyConsent(analysis,consent);
+analysis._rawText=text;
+const older=lastEntries.filter(e=>e.id!==entry.id&&new Date(e.created_at)<new Date(entry.created_at)).slice(0,20);
+const layers=await layersApi.compute({supabaseClient:sb,userId:user.id,analysis,text,entries:older,consent});
+const guard=layers.utilityScore.contextCollapseGuard;
+const columns={
+...layersApi.toColumns(analysis,layers,consent),
+hyperbole_flag:!!(guard&&guard.collapseDetected),
+hyperbole_score:layers.utilityScore.hyperboleScore,
+layer_enrichment_status:'pending'
+};
+return{analysis,layers,consent,columns,accessToken:session.access_token};
+}
+async function enrichEntry(entry,text,result){
+const enriched=await window.MindNookEntryLayers.enrich({supabaseUrl:window._env.SUPABASE_URL,accessToken:result.accessToken,text,analysis:result.analysis,temporalTrend:result.layers.temporalTrend,entryId:entry.id,consent:result.consent});
+if(!enriched)return;
+if(enriched.pragmatic){entry.layer2_pragmatic=enriched.pragmatic;result.analysis.pragmatic=enriched.pragmatic;}
+if(enriched.goal?.label){entry.layer4_goal=enriched.goal;result.analysis.goalAlignment=enriched.goal;}
+if(enriched.layer5_action){entry.layer5_action=enriched.layer5_action;result.analysis.utilityScore=enriched.layer5_action;result.analysis.utilityScoreBreakdown=enriched.layer5_action.breakdown;}
+}
 async function saveEntry(){
 const user=window.mnRequireUser();
 const text=byId('entry-editor').value.trim();
@@ -274,16 +308,40 @@ if(!user||!currentEntry)return;
 if(!text){byId('entry-status').textContent='An entry cannot be empty.';return;}
 const entry=currentEntry;
 if(text===entryText(entry.content)){setEditing(false);return;}
+const saveButton=byId('entry-save');
+saveButton.disabled=true;
 await screenEdit(text,user.id);
-const changes={content:toHtml(text),word_count:text.split(/\s+/).length};
-byId('entry-save').disabled=true;
+byId('entry-status').textContent='Reanalyzing your entry…';
+let result=null;
+try{result=await reanalyzeEntry(entry,text,user);}catch(e){console.warn('Reanalysis failed:',e);}
+const metadata={...(entry.metadata||{}),edited_at:new Date().toISOString(),analysis_stale:!result};
+const changes={
+...(result?result.columns:{}),
+content:toHtml(text),
+word_count:result?result.columns.word_count:text.split(/\s+/).length,
+metadata
+};
 const{data,error}=await sb.from('journal_entries').update(changes).eq('id',entry.id).eq('user_id',user.id).select('id');
-byId('entry-save').disabled=false;
-if(error||!data||!data.length){byId('entry-status').textContent='Could not save your changes.';return;}
-Object.assign(entry,changes);
+if(error||!data||!data.length){saveButton.disabled=false;byId('entry-status').textContent='Could not save your changes.';return;}
+Object.assign(entry,changes,{m:metadata,s:result?changes.sentiment_score:entry.s});
+if(result){
+try{await enrichEntry(entry,text,result);}catch(e){console.warn('Enrichment failed:',e);}
+}
+if(String(window.mnStore.getItem('mindnook_last_entry_id'))===String(entry.id)){
+window.mnStore.setItem('latestJournalText',text);
+window.mnStore.setItem('mindnook_last_entry_content',text);
+if(result){
+window.mnStore.setItem('latestAnalysis',JSON.stringify(result.analysis));
+window.mnStore.setItem('mindnook_last_entry_sentiment',result.analysis.sentiment);
+}
+}
+saveButton.disabled=false;
+if(currentEntry===entry){
 byId('entry-body').textContent=text;
-byId('entry-status').textContent='Saved. Mood and analysis still reflect the original text.';
+byId('entry-status').textContent=result?'Saved and reanalyzed.':'Saved and marked as edited. Mood and analysis still reflect the original text.';
 setEditing(false);
+}
+renderStats(lastEntries);
 renderTimeline();
 }
 async function deleteEntry(){

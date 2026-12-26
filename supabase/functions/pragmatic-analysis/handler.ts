@@ -4,6 +4,7 @@ import {
   scoreHyperbole,
   isTraumaProcessingGoal,
   contextCollapseGuard,
+  requiresDowngrade,
   clamp,
   UtilityWeights,
   ContextCollapseGuardResult,
@@ -263,7 +264,12 @@ export function createHandler(deps: EdgeFunctionDeps) {
         const sentimentNumeric = sentiment_score != null ? sentiment_score : null;
         const pragData = result.pragmatic || { dominant: "neutral", distribution: {} };
         const goalData = result.goal || {};
-        const l1 = { sentiment, positiveWordCount: scopes.sentiment ? body.positive_word_count || 0 : 0, negativeWordCount: scopes.sentiment ? body.negative_word_count || 0 : 0 };
+        const l1 = {
+          sentiment,
+          positiveWordCount: scopes.sentiment ? body.positive_word_count || 0 : 0,
+          negativeWordCount: scopes.sentiment ? body.negative_word_count || 0 : 0,
+          sentimentConfidence: scopes.sentiment ? unit(body.sentiment_confidence) ?? null : null,
+        };
         const l2 = { dominant: pragData.dominant || 'assertion', distribution: pragData.distribution || {} };
         const l3Direction = temporalAllowed ? body.trend_direction || 'neutral' : 'neutral';
         const l3 = { direction: l3Direction, label: temporalAllowed ? body.trend_label || 'stable' : 'disabled', slope: temporalAllowed ? body.trend_slope || 0 : 0 };
@@ -364,15 +370,24 @@ export function createHandler(deps: EdgeFunctionDeps) {
         const shouldIntervene = pIntervention > tau;
 
         let entryHistoryScores: number[] = [];
-        const { data: historyRows, error: historyError } = await supabase
+        const { data: currentEntry } = await supabase
           .from("journal_entries")
-          .select("sentiment_score,sentiment")
+          .select("created_at")
+          .eq("id", entry_id)
           .eq("user_id", user.id)
+          .maybeSingle();
+        let historyQuery = supabase
+          .from("journal_entries")
+          .select("id,sentiment_score,sentiment")
+          .eq("user_id", user.id);
+        if (currentEntry?.created_at) historyQuery = historyQuery.lt("created_at", currentEntry.created_at);
+        const { data: historyRows, error: historyError } = await historyQuery
           .order("created_at", { ascending: false })
-          .limit(5);
+          .limit(6);
         if (historyError) console.error("history load failed:", historyError.message);
-        if (historyRows && scopes.sentiment) {
-          entryHistoryScores = historyRows.map((r: any) => {
+        const priorRows = (historyRows ?? []).filter((r: any) => r.id == null || String(r.id) !== String(entry_id)).slice(0, 5);
+        if (scopes.sentiment) {
+          entryHistoryScores = priorRows.map((r: any) => {
             if (r.sentiment_score != null) return r.sentiment_score;
             const s = (r.sentiment || "").toLowerCase();
             if (s.includes("positive")) return 75;
@@ -390,6 +405,9 @@ export function createHandler(deps: EdgeFunctionDeps) {
 
         const hyperboleScoreResult = scoreHyperbole(content);
         let collapseGuard: ContextCollapseGuardResult | null = null;
+        if (requiresDowngrade(best.action, priorRows.length, sentiment)) {
+          best = results.find((r) => r.action === "support") ?? best;
+        }
         if (best.action === "intervene") {
           const traumaGoal = isTraumaProcessingGoal(goals);
           if (!traumaGoal) {

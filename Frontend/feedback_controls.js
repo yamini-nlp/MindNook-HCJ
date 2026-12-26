@@ -35,6 +35,12 @@ window.MindNookFeedbackControls = (function () {
         if (ctx.supabaseClient.functions) {
           Promise.resolve()
             .then(() => ctx.supabaseClient.functions.invoke('preference-learning', { body: {} }))
+            .then((response) => {
+              const data = response && response.data;
+              if (data && data.adjusted && window.MindNookBaseline) {
+                window.MindNookBaseline.storePreferences(data.new_weights);
+              }
+            })
             .catch(() => {});
         }
       } catch (err) {
@@ -65,7 +71,7 @@ window.MindNookFeedbackControls = (function () {
     wrap.setAttribute('aria-live', 'polite');
     wrap.innerHTML = `
       <span class="mn-adjustment-text">Your AI sensitivity has adjusted based on your feedback.</span>
-      <button type="button" class="mn-adjustment-revert">Revert to defaults</button>
+      <button type="button" class="mn-adjustment-revert">Restore my calibration</button>
       <button type="button" class="mn-adjustment-dismiss" aria-label="Dismiss this notice">✕</button>`;
     containerEl.prepend(wrap);
 
@@ -85,11 +91,11 @@ window.MindNookFeedbackControls = (function () {
         if (ctx && typeof ctx.onRevert === 'function') {
           await ctx.onRevert();
         }
-        wrap.querySelector('.mn-adjustment-text').textContent = 'Reverted to default sensitivity.';
+        wrap.querySelector('.mn-adjustment-text').textContent = 'Restored your chosen calibration.';
         setTimeout(() => wrap.remove(), 2500);
       } catch (err) {
         revertBtn.disabled = false;
-        revertBtn.textContent = 'Revert to defaults';
+        revertBtn.textContent = 'Restore my calibration';
       }
     });
 

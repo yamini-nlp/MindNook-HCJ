@@ -24,7 +24,7 @@ describe('crisis screening', () => {
     });
   });
 
-  it.each(['chat', 'story', 'quote'])('%s returns the safety reply without calling the model', async (mode) => {
+  it.each(['chat', 'story'])('%s returns the safety reply without calling the model', async (mode) => {
     const fetchMock = mockGroq({});
     const handler = await loadFunction('analyze-journal', fakeSupabase({ rpc: allowed }));
     const body = await (await handler(post({ mode, text: 'I want to die' }))).json();
@@ -58,13 +58,5 @@ describe('consent', () => {
     expect(body.disabled).toBe(true);
     expect(client.calls.some((c) => c.table === 'journal_entries')).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('temporal-lstm stays disabled without temporal consent', async () => {
-    const client = fakeSupabase({ tables: { user_consent_scopes: [{ temporal: false }] } });
-    const handler = await loadFunction('temporal-lstm', client);
-    const body = await (await handler(post({ mode: 'update', sentiment_score: 20 }))).json();
-    expect(body.disabled).toBe(true);
-    expect(client.calls.some((c) => c.op !== 'select')).toBe(false);
   });
 });

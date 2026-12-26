@@ -17,7 +17,6 @@
 <script src="baseline_constants.js"></script>
 <script src="personal_baseline.js"></script>
 <script src="utility_decomposition.js"></script>
-<script src="lstm_temporal.js"></script>
 <script src="ethical_guardrail.js"></script>
 <script src="explanation_panel.js"></script>
 <script src="feedback_controls.js"></script>
@@ -508,6 +507,8 @@ async function checkWeightAdjustmentNotice(){
             body:JSON.stringify({revert:true})
           });
           if(!res.ok)throw new Error('revert_failed');
+          const reverted=await res.json();
+          window.MindNookBaseline.storePreferences(reverted.weights);
           mnStore.removeItem('mindnook_last_seen_adjustment');
         }
       });

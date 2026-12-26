@@ -37,11 +37,11 @@ The application computes all five framework layers on every journal entry, persi
 - **Reflective journaling** — a distraction-free rich-text editor (Quill.js) for daily entries.
 - **Real-time linguistic feedback** — lexical diversity (type-token ratio), tone-word ratios, and repeated/emotion-word extraction computed on every save.
 - **Personal baseline tracking** — each entry's sentiment score is compared against the user's own historical mean (`computeSentimentBaseline`, μ_user), reported as a z-score deviation (`computePersonalBaselineDelta`), alongside a separate fixed-reference comparison against a constant population point (mean 50, stdDev 15, `computePopulationDelta`) shown side-by-side on the dashboard.
-- **Longitudinal mood modelling** — a recurrent (LSTM-architecture) model maintains a per-user hidden/cell state across entries and attends back over recent history to classify the current trend across five labels (stable / declining / improving / cyclical / stabilizing), with a deterministic OLS-regression fallback when the model call is unavailable.
+- **Longitudinal mood modelling** — a multi-window OLS regression over recent entries classifies the current trend across five labels (stable / declining / improving / cyclical / stabilizing).
 - **Hyperbole-aware crisis screening** — a client-side, negation-aware lexicon distinguishes figurative catastrophizing ("this ruined my whole week") from genuine acute-risk language before anything reaches the AI or an escalation banner.
 - **LLM output moderation** — every AI reply is checked against a moderation pass before being shown; an unsafe verdict triggers one regeneration attempt, with a fixed safe template as the final fallback (`ethical_guardrail.js` + `analyze-journal`'s `mode=moderate`).
 - **Nook AI companion** — a chat interface whose system prompt is rebuilt per conversation from the live values of all five framework layers, so its tone is derived from the user's actual current state.
-- **Configurable + adaptive sensitivity** — users set their own false-positive/false-negative cost trade-off during onboarding through a calibration wizard (live τ* preview), and the underlying utility weights nudge automatically within fixed bounds based on the user's own feedback history, with one-click revert to defaults.
+- **Configurable + adaptive sensitivity** — users set their own false-positive/false-negative cost trade-off during onboarding through a calibration wizard (live τ* preview), and the underlying utility weights nudge automatically within fixed bounds based on the user's own feedback history, with one-click restore of the chosen calibration.
 - **Explanations and feedback** — every AI response can be expanded into its layer-by-layer reasoning, with a "this doesn't seem right" flag that records which layer the user disagreed with.
 - **Privacy controls** — five inference scopes (sentiment, pragmatic, temporal, goal inference, full-history chat access) can each be switched off independently, a self-serve data export, and a confirmation-gated permanent data deletion that leaves the account intact.
 - **Self-evaluation dashboard** — a research view computing false-intervention rate, missed-support rate, perceived appropriateness, and an autonomy-preservation proxy from the user's own feedback and escalation history.
@@ -57,7 +57,7 @@ The application computes all five framework layers on every journal entry, persi
 |---|---|---|
 | L1 — Sentiment Detection | Polarity + numeric score (0–100) | Client lexicon + LLM enrichment |
 | L2 — Pragmatic Analysis | Speech-act classification across five categories (assertion / expression / help-seeking / question / request) | `classifyPragmatic()` (client, lexical) + async LLM enrichment via `pragmatic-analysis` |
-| L3 — Temporal Pattern Recognition | Per-user recurrent trend model with attention over recent history | `temporal-lstm` edge function (deterministically seeded weights — Mulberry32, seed `1337`; see Limitations), with an OLS-regression fallback in `personal_baseline.js` when the model call fails or is unauthenticated |
+| L3 — Temporal Pattern Recognition | Per-user trend classification over recent history | Multi-window OLS regression in `personal_baseline.js` |
 | L4 — Goal Alignment | Scoring against user-stated goals (typed explicit/implicit/meta), with a clarification loop for low-confidence inferred goals | `computeGoalAlignment()` + `user_goals` table + `goal_clarification.js` |
 | L5 — Utility-Based Action Selection | Response directive under a configurable, feedback-adjusted cost asymmetry τ* = C_fp / (C_fp + C_fn) | `buildUtilityScore()` + `applyEthicalFilter()`, with weights nudged server-side by `preference-learning` |
 
@@ -94,7 +94,7 @@ User Entry (Quill Rich Text Editor)
   ├── Individual baseline: μ_user = mean(sentiment_scores), Δ_personal = z-score vs μ_user
   ├── Fixed-reference comparison against a constant population point (mean 50, stdDev 15)
   ├── L2: Pragmatic classification (assertion / expression / help-seeking / question / request)
-  ├── L3: temporal-lstm call (hidden/cell state per user) → OLS regression fallback
+  ├── L3: OLS regression trend over recent entries
   ├── L4: Goal alignment vs typed user_goals
   └── L5: τ* = C_fp / (C_fp + C_fn); applyEthicalFilter()
         │
@@ -105,7 +105,7 @@ User Entry (Quill Rich Text Editor)
         ▼
   [Edge Function: analyze-journal — Deno / Supabase]
   ├── mode=analysis  → structured per-entry analysis record
-  ├── mode=chat      → Nook AI via dynamic system prompt (all 5 layers)
+  ├── mode=chat      → Nook AI with a server-built system prompt
   ├── mode=moderate  → safety pass on generated replies (ethical_guardrail.js caller)
   └── mode=insights  → AI growth cards for the analytics dashboard
         │
@@ -116,12 +116,12 @@ User Entry (Quill Rich Text Editor)
   └── Recomputes L5 (utility action) server-side from the enriched values
         │
         ▼
-  [Edge Functions: temporal-lstm · preference-learning · research-metrics · privacy-export · privacy-delete · user-history]
+  [Edge Functions: preference-learning · research-metrics · privacy-export · privacy-delete · user-history]
         │
         ▼
   [Supabase PostgreSQL]
   ├── Structured analysis record per entry
-  ├── user_goals (typed: explicit / implicit / meta), user_temporal_state (LSTM hidden/cell state)
+  ├── user_goals (typed: explicit / implicit / meta)
   ├── user_consent_scopes, escalation events, action_feedback, explanation_feedback, moderation_events
   ├── user_preferences: goals, C_fp, C_fn, utility weights, intervention_preference
   └── Row-Level Security on every user-scoped table
@@ -140,7 +140,7 @@ Computed independently of the LLM on every entry save, so the app has usable out
 - **Individual baseline deviation:** `computeSentimentBaseline()` computes μ_user from entry history; `computePersonalBaselineDelta()` returns the current entry's z-score deviation from it
 - **Fixed population reference:** `computePopulationDelta()` compares the current score against a constant reference point (`{ mean: 50, stdDev: 15 }` in `baseline_constants.js`) rather than any measured population — shown on the dashboard alongside the personal baseline, not in place of it
 - **L2 pragmatic classification:** `classifyPragmatic()` — sentence-level speech-act detection across five categories (assertion, expression, help-seeking, question, request) via lexical pattern matching, no LLM required
-- **L3 temporal trend:** calls the `temporal-lstm` edge function when authenticated, falling back to a local OLS slope comparison when it isn't
+- **L3 temporal trend:** compares OLS slopes over short and long windows of recent entries
 - **L4 goal alignment:** `computeGoalAlignment()` — weighted scoring against goals synced from the typed `user_goals` table, with `goal_clarification.js` prompting the user directly when an inferred goal has low confidence
 - **L5 utility score:** `buildUtilityScore()` computes τ* and a bounded utility value from sentiment, trend, goal, and pragmatic signals; `applyEthicalFilter()` overrides the resulting action to prevent clinical/diagnostic response labels and to suppress intervention when entry history is too short or sentiment isn't actually negative
 
@@ -156,7 +156,7 @@ Users set asymmetric misclassification costs through a calibration wizard during
 | Balanced (default) | 0.4 | 0.6 | 0.40 | Standard intervention threshold |
 | Proactive | 0.25 | 0.75 | 0.25 | Earlier support on negative patterns |
 
-Beyond the initial choice, `preference-learning` reads the user's own feedback history (once at least 10 feedback events exist, over a rolling window of 20) and nudges `cfp_weight`, `cfn_weight`, and the utility weights (`w_task`, `w_safety`, `lambda_autonomy`) within hand-set bounds — repeated negative feedback on `intervene`/`support` actions gradually raises the bar for intervention, and vice versa. This is a bounded heuristic adjustment on top of user-set defaults, not a trained model, and a one-click "revert to defaults" is always available.
+Beyond the initial choice, `preference-learning` reads the user's own feedback history (once at least 10 feedback events exist, over a rolling window of 20) and nudges `cfp_weight`, `cfn_weight`, and the utility weights (`w_task`, `w_safety`, `lambda_autonomy`) within hand-set bounds — repeated negative feedback on `intervene`/`support` actions gradually raises the bar for intervention, and vice versa. This is a bounded heuristic adjustment on top of user-set defaults, not a trained model, and a one-click restore returns to the calibration you chose, after which only newer feedback counts.
 
 ---
 
@@ -167,7 +167,7 @@ Beyond the initial choice, `preference-learning` reads the user's own feedback h
 | Model | `llama-3.3-70b-versatile` via Groq |
 | Deployment | Supabase Edge Functions (Deno runtime) |
 | Temperature | `0` for moderation, `0.2` for L2/L4 enrichment (`pragmatic-analysis`), `0.3` for insight generation, `0.7` for Nook AI chat |
-| Auth on inference calls | `pragmatic-analysis`, `temporal-lstm`, `preference-learning`, `research-metrics`, `privacy-export`, `privacy-delete`, and `user-history` all reject requests without a valid Supabase JWT (`supabase.auth.getUser()`) before proceeding. `analyze-journal` validates a JWT when one is supplied, but does not require it — a request with no bearer token (or the public anon key) still reaches the LLM without an authenticated user attached |
+| Auth on inference calls | `pragmatic-analysis`, `preference-learning`, `research-metrics`, `privacy-export`, `privacy-delete`, and `user-history` all reject requests without a valid Supabase JWT (`supabase.auth.getUser()`) before proceeding. `analyze-journal` validates a JWT when one is supplied, but does not require it — a request with no bearer token (or the public anon key) still reaches the LLM without an authenticated user attached |
 
 ---
 
@@ -221,7 +221,6 @@ npm test
 
 ## ⚠️ Limitations
 
-- **L3 model weights are fixed, not learned:** the LSTM-architecture forward pass in `temporal-lstm` uses deterministically seeded (Mulberry32, seed `1337`) weight matrices, not weights trained via backpropagation on labelled sequences. It provides a real recurrent computation and attention-weighted historical context, but should be read as a structured, reproducible feature extractor rather than a trained sequence model. The OLS-regression fallback remains the mathematically simpler, fully interpretable alternative.
 - **Preference learning is a heuristic, not model training:** `preference-learning` applies a fixed step (up to ±0.02, halved for some weights) per feedback direction within hand-set bounds, after at least 10 qualifying feedback events. It adapts to the user but does not fit a model to their feedback data in any statistical sense.
 - **The population comparison is a constant, not a measured norm:** `computePopulationDelta()` compares against a hardcoded `{ mean: 50, stdDev: 15 }`, not a value derived from real aggregate user data.
 - **`analyze-journal` accepts unauthenticated requests:** unlike the other edge functions, a request with no Authorization header (or the public anon key) still reaches the LLM, without an associated user for row-level scoping. This is fine for the chat/insights flow as currently wired from an authenticated client, but is worth hardening before treating it as a trust boundary.
@@ -256,7 +255,7 @@ npm test
 |---|---|
 | Frontend | HTML, CSS, JavaScript, Quill.js |
 | AI Inference | LLaMA 3.3 70B via Groq API |
-| Backend / API | Deno Edge Functions on Supabase (`analyze-journal`, `pragmatic-analysis`, `temporal-lstm`, `preference-learning`, `research-metrics`, `privacy-export`, `privacy-delete`, `user-history`) |
+| Backend / API | Deno Edge Functions on Supabase (`analyze-journal`, `pragmatic-analysis`, `preference-learning`, `research-metrics`, `privacy-export`, `privacy-delete`, `user-history`) |
 | Database | Supabase PostgreSQL with RLS on every user-scoped table |
 | Client NLP | Custom lexicons (sentiment, hyperbole, crisis-phrase) + negation detection + `personal_baseline.js` (5-layer framework) |
 | Testing | Vitest (35 unit + integration tests, mocked Groq fixtures) |
@@ -286,7 +285,6 @@ supabase link --project-ref your-project-ref
 supabase secrets set GROQ_API_KEY=your_groq_key_here
 supabase functions deploy analyze-journal
 supabase functions deploy pragmatic-analysis
-supabase functions deploy temporal-lstm
 supabase functions deploy preference-learning
 supabase functions deploy research-metrics
 supabase functions deploy privacy-export
@@ -342,7 +340,7 @@ MindNook-HCJ/
 │   ├── auth.js                       # Supabase auth handling
 │   ├── personal_baseline.js          # Five-layer client NLP module
 │   ├── baseline_constants.js         # Fixed population reference point (mean 50, stdDev 15)
-│   ├── lstm_temporal.js              # L3 recurrent-model client caller
+│   ├── entry_layers.js               # Shared entry analysis for save and edit
 │   ├── utility_decomposition.js      # L5 utility/action-selection math
 │   ├── ethical_guardrail.js          # LLM output moderation + regeneration
 │   ├── crisis_screen.js              # Client-side, negation-aware acute-risk phrase detection
@@ -374,7 +372,7 @@ MindNook-HCJ/
 │   │       └── toy_validation_example.json
 │   └── images/
 │       ├── mindnook-logo.ico · mindnook.jpeg
-│       └── 1.jpeg · 2.jpeg · 3.jpeg · 4.jpeg
+│       └── 2.jpeg · 3.jpeg
 │
 └── supabase/
     ├── functions/
@@ -382,7 +380,6 @@ MindNook-HCJ/
     │   │   ├── deno.json · index.ts · moderation_prompt.ts
     │   ├── pragmatic-analysis/       # Groq call (temp 0.2) + JWT check
     │   │   ├── deno.json · index.ts · handler.ts · core_logic.ts
-    │   ├── temporal-lstm/            # LSTM forward pass, seeded weights, attention
     │   │   ├── deno.json · index.ts
     │   ├── preference-learning/      # Bounded weight nudging (fixed step, up to ±0.02)
     │   │   ├── deno.json · index.ts
@@ -402,7 +399,7 @@ MindNook-HCJ/
         ├── RLS Policies.sql
         ├── user_preferences.sql
         ├── goal_typing.sql            # user_goals table (explicit/implicit/meta)
-        ├── layer3_lstm.sql            # user_temporal_state (LSTM hidden/cell state)
+        ├── layer3_lstm.sql            # user_temporal_state (unused legacy trend state)
         ├── layer5_utility.sql         # w_task/w_safety/lambda_autonomy columns
         ├── crisis_escalation.sql      # escalation events
         ├── hyperbole_detection.sql    # hyperbole flag/score columns

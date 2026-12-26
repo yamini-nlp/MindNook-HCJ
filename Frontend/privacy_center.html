@@ -116,6 +116,17 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
   </div>
 
   <div class="pcard">
+    <h2>Goals and autonomy</h2>
+    <p class="pcard-sub">Choose how sure MindNook must be before treating an inferred goal as yours, and how strongly it should avoid intrusive responses.</p>
+    <label class="toggle-label" for="tauGoal">Ask me to confirm goals below this confidence: <strong id="tauGoalVal">0.60</strong></label>
+    <input type="range" id="tauGoal" min="0" max="1" step="0.05" value="0.6" style="width:100%;margin:8px 0 18px;">
+    <label class="toggle-label" for="autonomyPref">Preference for autonomy (higher means a lighter touch): <strong id="autonomyPrefVal">0.50</strong></label>
+    <input type="range" id="autonomyPref" min="0" max="1" step="0.05" value="0.5" style="width:100%;margin:8px 0 18px;">
+    <button class="pbtn" id="prefSaveBtn" disabled>Save preferences</button>
+    <div class="status-line" id="prefStatus" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="pcard">
     <h2>Export your data</h2>
     <p class="pcard-sub">Download a PDF report of your journal entries, goals, preferences, and every layer of analysis MindNook has generated for you.</p>
     <button class="pbtn filled" id="exportBtn" onclick="exportData()">Download my data (PDF)</button>
@@ -194,6 +205,38 @@ function bindToggleSwitches(){
 
 let calibrationWizard=null;
 
+const PREF_SLIDERS={tau_goal:'tauGoal',autonomy_preference:'autonomyPref'};
+
+function showSliderValue(id){
+  document.getElementById(id+'Val').textContent=Number(document.getElementById(id).value).toFixed(2);
+}
+
+async function loadGoalPreferences(){
+  if(!session)return;
+  const statusEl=document.getElementById('prefStatus');
+  const saveBtn=document.getElementById('prefSaveBtn');
+  const{data,error}=await sb.from('user_preferences').select('tau_goal,autonomy_preference').eq('user_id',session.user.id).maybeSingle();
+  if(error){setStatus(statusEl,'Could not load your preferences. Please refresh.','error');return;}
+  Object.entries(PREF_SLIDERS).forEach(([column,id])=>{
+    const slider=document.getElementById(id);
+    if(data&&data[column]!=null)slider.value=String(data[column]);
+    slider.oninput=()=>showSliderValue(id);
+    showSliderValue(id);
+  });
+  saveBtn.disabled=false;
+  saveBtn.onclick=saveGoalPreferences;
+}
+
+async function saveGoalPreferences(){
+  const statusEl=document.getElementById('prefStatus');
+  const values=Object.fromEntries(Object.entries(PREF_SLIDERS).map(([column,id])=>[column,Number(document.getElementById(id).value)]));
+  setStatus(statusEl,'Saving…');
+  const{error}=await sb.from('user_preferences').upsert({user_id:session.user.id,...values},{onConflict:'user_id'});
+  if(error){setStatus(statusEl,'Could not save — please try again.','error');return;}
+  window.MindNookBaseline.storePreferences(values);
+  setStatus(statusEl,'Saved.','success');
+}
+
 async function loadCalibrationWizard(){
   const container=document.getElementById('calibrationWizardContainer');
   if(!container||!session)return;
@@ -232,6 +275,16 @@ async function loadCalibrationWizard(){
         lambda_privacy:values.lambda_privacy,
         lambda_autonomy:values.lambda_autonomy,
         intervention_preference:matchedPreset||'custom',
+        calibration_baseline:{
+          cfp_weight:values.cfp,
+          cfn_weight:values.cfn,
+          w_task:values.w_task,
+          w_safety:values.w_safety,
+          lambda_privacy:values.lambda_privacy,
+          lambda_autonomy:values.lambda_autonomy,
+        },
+        weights_last_adjusted_at:null,
+        feedback_reset_at:new Date().toISOString(),
       },{onConflict:'user_id'});
       if(error)throw error;
       mnStore.setItem('mindnook_cfp',String(values.cfp));
@@ -564,6 +617,7 @@ async function init(){
   bindToggleSwitches();
   await loadScopes();
   await loadCalibrationWizard();
+  await loadGoalPreferences();
 }
 
 if(window.__authReady){init();}

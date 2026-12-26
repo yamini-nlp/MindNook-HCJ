@@ -16,7 +16,7 @@
     <script src="baseline_constants.js"></script>
     <script src="personal_baseline.js"></script>
     <script src="utility_decomposition.js"></script>
-    <script src="lstm_temporal.js"></script>
+    <script src="entry_layers.js"></script>
     <script src="goal_clarification.js"></script>
     <script src="crisis_screen.js"></script>
     <script src="crisis_banner.js"></script>
@@ -581,125 +581,37 @@
                 }
 
                 const consent=await window.mnGetConsent();
-            let analysis=null;
+                let analysis=null;
                 try{
-                    const response=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
-                        method:'POST',
-                        headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
-                        body:JSON.stringify({text:textContent})
-                    });
-                    if(!response.ok){throw new Error('edge_function_failed');}
-                    const raw=await response.json();
-                    if(raw.truncated){showToast(`AI analysis used only the first ${raw.analysisLimit.toLocaleString()} characters. Your full entry is saved.`,{warn:true,duration:6000});}
-                    analysis={
-                        sentiment:raw.sentiment||'Neutral',
-                        wordCount:raw.wordCount??textContent.split(/\s+/).length,
-                        sentenceCount:raw.sentenceCount??textContent.split(/[.!?]+/).filter(s=>s.trim()).length,
-                        uniqueWords:raw.uniqueWords||0,
-                        mistakeCount:raw.mistakeCount||0,
-                        readability:raw.readability??50,
-                        positiveWordCount:raw.positiveWordCount||0,
-                        negativeWordCount:raw.negativeWordCount||0,
-                        neutralWordCount:raw.neutralWordCount||0,
-                        lexicalDiversity:raw.lexicalDiversity||0,
-                        sentimentScore:raw.sentimentScore??50,
-                        sentimentConfidence:raw.sentimentConfidence??0.5,
-                        emotionWords:raw.emotionWords||[],
-                        repeatedWords:raw.repeatedWords||[],
-                        writingStyle:raw.writingStyle||'',
-                        grammarTrend:raw.grammarTrend||'',
-                        vocabularyTrend:raw.vocabularyTrend||'',
-                        progressSummary:raw.progressSummary||'',
-                        moodLifter:raw.moodLifter||'',
-                        vocabularySuggestions:raw.vocabularySuggestions||[]
-                    };
+                    analysis=await window.MindNookEntryLayers.requestAnalysis(SUPABASE_URL,session.access_token,textContent);
+                    if(analysis.truncated){showToast(`AI analysis used only the first ${analysis.analysisLimit.toLocaleString()} characters. Your full entry is saved.`,{warn:true,duration:6000});}
                 }catch(err){
                     analysis=localAnalysis(textContent);
                 }
 
-                if(!consent.sentiment){Object.assign(analysis,{sentiment:'Neutral',sentimentScore:null,sentimentConfidence:0,positiveWordCount:0,negativeWordCount:0,neutralWordCount:0,emotionWords:[]});}
+                window.MindNookEntryLayers.applyConsent(analysis,consent);
                 analysis._rawText=textContent;
 
-                let pragmatic=null;
-                let temporalTrend=null;
-                let goalAlignment=null;
-                let utilityScore=null;
+                let layers={pragmatic:null,temporalTrend:null,goalAlignment:null,utilityScore:null};
 
                 try{
-                    if(window.MindNookBaseline){
-                        pragmatic=window.MindNookBaseline.classifyPragmatic(textContent);
-                        analysis.pragmatic=pragmatic;
-
-                        const entries=await window.MindNookHistory.getHistory(session.user.id,20);
-                        temporalTrend=await window.MindNookBaseline.classifyTemporalTrend(entries,{supabaseUrl:SUPABASE_URL,accessToken:session.access_token,userId:session.user.id,mode:'read'});
-                        goalAlignment=window.MindNookBaseline.computeGoalAlignment(analysis,entries);
-                        analysis.temporalTrend=temporalTrend;
-                        analysis.goalAlignment=goalAlignment;
-
-                        const sentimentBaseline=window.MindNookBaseline.computeSentimentBaseline(entries);
-                        if(consent.sentiment&&sentimentBaseline){
-                            const currentScore=analysis.sentimentScore??50;
-                            const baselineDelta=window.MindNookBaseline.computePersonalBaselineDelta(currentScore,sentimentBaseline);
-                            analysis.sentimentBaseline=sentimentBaseline;
-                            analysis.sentimentBaselineDelta=baselineDelta;
-                        }
-
-                        if(pragmatic&&temporalTrend&&goalAlignment){
-                            const cfpW=parseFloat(mnStore.getItem('mindnook_cfp')||'0.4');
-                            const cfnW=parseFloat(mnStore.getItem('mindnook_cfn')||'0.6');
-                            const wTask=parseFloat(mnStore.getItem('mindnook_w_task')||'0.4');
-                            const wSafety=parseFloat(mnStore.getItem('mindnook_w_safety')||'0.35');
-                            const lambdaPrivacy=parseFloat(mnStore.getItem('mindnook_lambda_privacy')||'0.15');
-                            const lambdaAutonomy=parseFloat(mnStore.getItem('mindnook_lambda_autonomy')||'0.10');
-                            const autonomyPref=parseFloat(mnStore.getItem('mindnook_autonomy_pref')||'0.5');
-                            utilityScore=window.MindNookBaseline.buildUtilityScore(
-                                {sentiment:analysis.sentiment,positiveWordCount:analysis.positiveWordCount,negativeWordCount:analysis.negativeWordCount},
-                                pragmatic,temporalTrend,goalAlignment,
-                                {cfp_weight:cfpW,cfn_weight:cfnW,w_task:wTask,w_safety:wSafety,lambda_privacy:lambdaPrivacy,lambda_autonomy:lambdaAutonomy,autonomy_preference:autonomyPref},
-                                entries
-                            );
-                            const filteredAction=window.MindNookBaseline.applyEthicalFilter(utilityScore.action,entries,analysis);
-                            utilityScore.action=filteredAction;
-                            await checkPatternEscalation(temporalTrend,utilityScore,session);
-                        }
-                    }
+                    const entries=await window.MindNookHistory.getHistory(session.user.id,20);
+                    layers=await window.MindNookEntryLayers.compute({supabaseClient,userId:session.user.id,analysis,text:textContent,entries,consent});
+                    await checkPatternEscalation(layers.temporalTrend,layers.utilityScore,session);
                 }catch(layerErr){
                     console.warn('Layer computation failed (non-fatal):',layerErr.message);
                 }
 
                 mnStore.setItem('latestAnalysis',JSON.stringify(analysis));
 
+                let{pragmatic,temporalTrend,goalAlignment,utilityScore}=layers;
                 let savedEntryId=null;
                 try{
                     const insertPayload={
+                        ...window.MindNookEntryLayers.toColumns(analysis,layers,consent),
                         user_id:session.user.id,
                         metadata:window.MindNookHistory.buildEntryMetadata({mode:'journal',wordCount:analysis.wordCount||0}),
                         content:htmlContent,
-                        sentiment:analysis.sentiment,
-                        mood_lifter_content:analysis.moodLifter||'',
-                        word_count:analysis.wordCount||0,
-                        sentence_count:analysis.sentenceCount||0,
-                        mistake_count:analysis.mistakeCount||0,
-                        lexical_feedback:analysis.vocabularySuggestions||[],
-                        unique_words:analysis.uniqueWords||0,
-                        readability:analysis.readability||0,
-                        writing_style:analysis.writingStyle||'',
-                        grammar_trend:analysis.grammarTrend||'',
-                        vocabulary_trend:analysis.vocabularyTrend||'',
-                        progress_summary:analysis.progressSummary||'',
-                        emotion_words:analysis.emotionWords||[],
-                        repeated_words:analysis.repeatedWords||[],
-                        positive_word_count:analysis.positiveWordCount||0,
-                        negative_word_count:analysis.negativeWordCount||0,
-                        neutral_word_count:analysis.neutralWordCount||0,
-                        lexical_diversity:analysis.lexicalDiversity||0,
-                        sentiment_score:analysis.sentimentScore??null,
-                        sentiment_baseline_delta:analysis.sentimentBaselineDelta?.delta??null,
-                        layer2_pragmatic:consent.pragmatic?pragmatic:null,
-                        layer3_temporal:consent.temporal&&consent.sentiment?temporalTrend:null,
-                        layer4_goal:consent.goal_inference?goalAlignment:null,
-                        layer5_action:utilityScore||null,
-                        layer5_breakdown:utilityScore?.breakdown||null,
                         layer_enrichment_status:'pending',
                         created_at:new Date().toISOString()
                     };
@@ -708,44 +620,20 @@
                         savedEntryId=data[0].id;
                         mnStore.setItem('mindnook_last_entry_id',savedEntryId);
                         try{
-                            const muUser=analysis.sentimentBaseline?.muUser??null;
-                            if(window.MindNookLSTM&&window.MindNookLSTM.MODEL_TRAINED&&consent.temporal&&consent.sentiment){
-                            fetch(`${SUPABASE_URL}/functions/v1/temporal-lstm`,{
-                                method:'POST',
-                                headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
-                                body:JSON.stringify({mode:'update',sentiment_score:analysis.sentimentScore??50,entry_id:savedEntryId})
-                            }).catch(()=>{});
-                            }
-                            try{
-                                const r=!(consent.pragmatic||consent.goal_inference)?{ok:false}:await fetch(`${SUPABASE_URL}/functions/v1/pragmatic-analysis`,{
-                                    method:'POST',
-                                    headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
-                                    body:JSON.stringify({
-                                        type:'combined',content:textContent,sentiment:analysis.sentiment,
-                                        sentiment_score:analysis.sentimentScore??50,
-                                        entry_id:savedEntryId,trend_direction:temporalTrend?.direction||'neutral',
-                                        trend_label:temporalTrend?.label||'stable',trend_slope:temporalTrend?.slope||0,
-                                        positive_word_count:analysis.positiveWordCount||0,
-                                        negative_word_count:analysis.negativeWordCount||0,mu_user:muUser
-                                    })
-                                });
-                                if(r.ok){
-                                    const enriched=await r.json();
-                                    if(enriched.pragmatic)analysis.pragmatic=enriched.pragmatic;
-                                    if(enriched.goal?.label){goalAlignment=enriched.goal;analysis.goalAlignment=enriched.goal;}
-                                    if(enriched.layer5_action)analysis.utilityScore=enriched.layer5_action;
-                                    if(enriched.layer5_action?.breakdown)analysis.utilityScoreBreakdown=enriched.layer5_action.breakdown;
-                                    if(enriched.pragmatic)pragmatic=enriched.pragmatic;
-                                    if(enriched.layer5_action)utilityScore=enriched.layer5_action;
-                                    mnStore.setItem('latestAnalysis',JSON.stringify(analysis));
-                                    const lowConfidenceGoal=enriched.goal?.lowConfidenceGoal;
-                                    if(lowConfidenceGoal&&window.MindNookGoalClarification){
-                                        await window.MindNookGoalClarification.renderClarificationPrompt(lowConfidenceGoal,{
-                                            supabaseUrl:SUPABASE_URL,accessToken:session.access_token
-                                        });
-                                    }
+                            const enriched=await window.MindNookEntryLayers.enrich({supabaseUrl:SUPABASE_URL,accessToken:session.access_token,text:textContent,analysis,temporalTrend,entryId:savedEntryId,consent});
+                            if(enriched){
+                                if(enriched.pragmatic){pragmatic=enriched.pragmatic;analysis.pragmatic=enriched.pragmatic;}
+                                if(enriched.goal?.label){goalAlignment=enriched.goal;analysis.goalAlignment=enriched.goal;}
+                                if(enriched.layer5_action){utilityScore=enriched.layer5_action;analysis.utilityScore=enriched.layer5_action;}
+                                if(enriched.layer5_action?.breakdown)analysis.utilityScoreBreakdown=enriched.layer5_action.breakdown;
+                                mnStore.setItem('latestAnalysis',JSON.stringify(analysis));
+                                const lowConfidenceGoal=enriched.goal?.lowConfidenceGoal;
+                                if(lowConfidenceGoal&&window.MindNookGoalClarification){
+                                    await window.MindNookGoalClarification.renderClarificationPrompt(lowConfidenceGoal,{
+                                        supabaseUrl:SUPABASE_URL,accessToken:session.access_token
+                                    });
                                 }
-                            }catch(e){}
+                            }
                         }catch(e){}
                     }
                 }catch(dbErr){
@@ -815,6 +703,11 @@
             const last=parseInt(mnStore.getItem(throttleKey)||'0');
             const now=Date.now();
             if(now-last<14*86400000)return;
+            try{
+                const since=new Date(now-14*86400000).toISOString();
+                const{data}=await supabaseClient.from('escalation_events').select('id').eq('user_id',session.user.id).eq('type','pattern').gte('created_at',since).limit(1);
+                if(data&&data.length)return;
+            }catch(e){}
             mnStore.setItem(throttleKey,String(now));
             try{await supabaseClient.from('escalation_events').insert([{user_id:session.user.id,type:'pattern',confidence:null,acknowledged:false}]);}catch(e){}
             patternPending=true;

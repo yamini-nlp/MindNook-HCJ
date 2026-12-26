@@ -7,7 +7,7 @@ export function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-export interface L1 { sentiment: string; positiveWordCount: number; negativeWordCount: number; }
+export interface L1 { sentiment: string; positiveWordCount: number; negativeWordCount: number; sentimentConfidence?: number | null; }
 export interface L2 { dominant: string; distribution: Record<string, number>; }
 export interface L3 { direction: string; label: string; slope: number; }
 export interface L4 { score: number | null; label: string; }
@@ -110,7 +110,8 @@ export function contextCollapseGuard(l1: L1, l3: L3, hyperboleScore: HyperboleSc
   const score = hyperboleScore?.score ?? 0;
   const negWordCount = l1.negativeWordCount || 0;
   const posWordCount = l1.positiveWordCount || 0;
-  const strongNegative = l1.sentiment === "Negative" && negWordCount > posWordCount;
+  const strongNegative = l1.sentiment === "Negative" &&
+    (l1.sentimentConfidence != null ? l1.sentimentConfidence >= 0.6 : negWordCount > posWordCount);
   const trendLabel = l3.label || "insufficient data";
   const trendStableOrInsufficient = trendLabel === "stable" || trendLabel === "insufficient data";
   const trendDeclining = trendLabel === "declining";
@@ -123,6 +124,12 @@ export function contextCollapseGuard(l1: L1, l3: L3, hyperboleScore: HyperboleSc
     trendLabel,
     strongNegative
   };
+}
+
+export const MIN_HISTORY_FOR_INTERVENTION = 3;
+
+export function requiresDowngrade(action: string, priorEntryCount: number, sentiment: string): boolean {
+  return action === "intervene" && (priorEntryCount < MIN_HISTORY_FOR_INTERVENTION || sentiment !== "Negative");
 }
 
 export function computeDecomposedUtility(action: string, l1: L1, l2: L2, l3: L3, l4: L4, entryHistory: number[], inferenceDepth: number, autonomyPreference: number, weights: UtilityWeights) {

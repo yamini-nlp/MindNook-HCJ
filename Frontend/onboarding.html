@@ -420,6 +420,14 @@ async function enterMindNook(){
       lambda_privacy:wizardValues.lambda_privacy,
       lambda_autonomy:wizardValues.lambda_autonomy,
       intervention_preference:interventionPreference,
+      calibration_baseline:{
+        cfp_weight:wizardValues.cfp,
+        cfn_weight:wizardValues.cfn,
+        w_task:wizardValues.w_task,
+        w_safety:wizardValues.w_safety,
+        lambda_privacy:wizardValues.lambda_privacy,
+        lambda_autonomy:wizardValues.lambda_autonomy,
+      },
       country:countryVal
     },{onConflict:'user_id'});
     if(error)throw error;

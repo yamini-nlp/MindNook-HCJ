@@ -18,16 +18,6 @@ describe('shared modules', () => {
     });
   });
 
-  it('uses regression while no trained LSTM exists', async () => {
-    load('lstm_temporal.js');
-    const baseline = load('personal_baseline.js');
-    const spy = vi.spyOn(window.MindNookLSTM, 'callTemporalLSTM');
-    const entries = [70, 50, 30].map((sentiment_score) => ({ sentiment_score }));
-    const result = await baseline.classifyTemporalTrend(entries, { consent: {} });
-    expect(result.method).toBe('multi-window-regression');
-    expect(spy).not.toHaveBeenCalled();
-  });
-
   it('enables the weight sliders', () => {
     expect(load('utility_decomposition.js').WEIGHTS_CONFIGURABLE).toBe(true);
   });
