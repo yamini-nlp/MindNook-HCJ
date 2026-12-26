@@ -279,6 +279,7 @@
             <div class="word-count-pill" id="word-count-pill">
                 <span><b id="wc-words">0</b> words</span>
                 <span><b id="wc-sentences">0</b> sentences</span>
+                <span id="wc-limit">AI reads the first 2,000 characters</span>
             </div>
         </div>
     </div>
@@ -520,6 +521,7 @@
                 const text=quill.getText().trim();
                 saveBtn.disabled=text.length<=10;
                 updateWordCount();
+                document.getElementById('wc-limit').textContent=text.length>2000?`${text.length.toLocaleString()} characters · AI reads the first 2,000`:`${text.length.toLocaleString()} / 2,000 characters analyzed`;
                 hasUnsavedProgress=text.length>0;
                 scheduleAutosave();
             });
@@ -588,19 +590,20 @@
                     });
                     if(!response.ok){throw new Error('edge_function_failed');}
                     const raw=await response.json();
+                    if(raw.truncated){showToast(`AI analysis used only the first ${raw.analysisLimit.toLocaleString()} characters. Your full entry is saved.`,{warn:true,duration:6000});}
                     analysis={
                         sentiment:raw.sentiment||'Neutral',
-                        wordCount:raw.wordCount||textContent.split(/\s+/).length,
-                        sentenceCount:raw.sentenceCount||textContent.split(/[.!?]+/).filter(s=>s.trim()).length,
+                        wordCount:raw.wordCount??textContent.split(/\s+/).length,
+                        sentenceCount:raw.sentenceCount??textContent.split(/[.!?]+/).filter(s=>s.trim()).length,
                         uniqueWords:raw.uniqueWords||0,
                         mistakeCount:raw.mistakeCount||0,
-                        readability:raw.readability||50,
+                        readability:raw.readability??50,
                         positiveWordCount:raw.positiveWordCount||0,
                         negativeWordCount:raw.negativeWordCount||0,
                         neutralWordCount:raw.neutralWordCount||0,
                         lexicalDiversity:raw.lexicalDiversity||0,
-                        sentimentScore:raw.sentimentScore||50,
-                        sentimentConfidence:raw.sentimentConfidence||0.5,
+                        sentimentScore:raw.sentimentScore??50,
+                        sentimentConfidence:raw.sentimentConfidence??0.5,
                         emotionWords:raw.emotionWords||[],
                         repeatedWords:raw.repeatedWords||[],
                         writingStyle:raw.writingStyle||'',
@@ -635,7 +638,7 @@
 
                         const sentimentBaseline=window.MindNookBaseline.computeSentimentBaseline(entries);
                         if(consent.sentiment&&sentimentBaseline){
-                            const currentScore=analysis.sentimentScore||50;
+                            const currentScore=analysis.sentimentScore??50;
                             const baselineDelta=window.MindNookBaseline.computePersonalBaselineDelta(currentScore,sentimentBaseline);
                             analysis.sentimentBaseline=sentimentBaseline;
                             analysis.sentimentBaselineDelta=baselineDelta;
@@ -690,8 +693,8 @@
                         negative_word_count:analysis.negativeWordCount||0,
                         neutral_word_count:analysis.neutralWordCount||0,
                         lexical_diversity:analysis.lexicalDiversity||0,
-                        sentiment_score:analysis.sentimentScore||null,
-                        sentiment_baseline_delta:analysis.sentimentBaselineDelta?.delta||null,
+                        sentiment_score:analysis.sentimentScore??null,
+                        sentiment_baseline_delta:analysis.sentimentBaselineDelta?.delta??null,
                         layer2_pragmatic:consent.pragmatic?pragmatic:null,
                         layer3_temporal:consent.temporal&&consent.sentiment?temporalTrend:null,
                         layer4_goal:consent.goal_inference?goalAlignment:null,
@@ -705,12 +708,12 @@
                         savedEntryId=data[0].id;
                         mnStore.setItem('mindnook_last_entry_id',savedEntryId);
                         try{
-                            const muUser=analysis.sentimentBaseline?.muUser||null;
+                            const muUser=analysis.sentimentBaseline?.muUser??null;
                             if(consent.temporal&&consent.sentiment){
                             fetch(`${SUPABASE_URL}/functions/v1/temporal-lstm`,{
                                 method:'POST',
                                 headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
-                                body:JSON.stringify({mode:'update',sentiment_score:analysis.sentimentScore||50,entry_id:savedEntryId})
+                                body:JSON.stringify({mode:'update',sentiment_score:analysis.sentimentScore??50,entry_id:savedEntryId})
                             }).catch(()=>{});
                             }
                             try{
@@ -719,7 +722,7 @@
                                     headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
                                     body:JSON.stringify({
                                         type:'combined',content:textContent,sentiment:analysis.sentiment,
-                                        sentiment_score:analysis.sentimentScore||50,
+                                        sentiment_score:analysis.sentimentScore??50,
                                         entry_id:savedEntryId,trend_direction:temporalTrend?.direction||'neutral',
                                         trend_label:temporalTrend?.label||'stable',trend_slope:temporalTrend?.slope||0,
                                         positive_word_count:analysis.positiveWordCount||0,
@@ -729,6 +732,7 @@
                                 if(r.ok){
                                     const enriched=await r.json();
                                     if(enriched.pragmatic)analysis.pragmatic=enriched.pragmatic;
+                                    if(enriched.goal?.label){goalAlignment=enriched.goal;analysis.goalAlignment=enriched.goal;}
                                     if(enriched.layer5_action)analysis.utilityScore=enriched.layer5_action;
                                     if(enriched.layer5_action?.breakdown)analysis.utilityScoreBreakdown=enriched.layer5_action.breakdown;
                                     if(enriched.pragmatic)pragmatic=enriched.pragmatic;
