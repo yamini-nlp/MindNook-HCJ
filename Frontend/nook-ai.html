@@ -252,7 +252,8 @@ async function loadUserData(){
     ]);
     if(!entries||!entries.length){setEmptySidebar();return;}
     userEntries=entries;
-    buildSidebar(entries,totalCount!=null?totalCount:entries.length);
+    totalEntryCount=totalCount!=null?totalCount:entries.length;
+    buildSidebar(entries,totalEntryCount);
   }catch(e){console.warn('Failed to load user data:',e);setEmptySidebar();}
 }
 
@@ -355,6 +356,7 @@ async function sendMessage(){
   const sendBtn=document.getElementById('sendBtn');
   const msg=input.value.trim();
   if(!msg)return;
+  if(inFlight&&!isAcuteRisk(msg))return;
 
   if(window.MindNookCrisisScreen){
     const acuteResult=window.MindNookCrisisScreen.screenForAcuteRisk(msg);
@@ -371,8 +373,11 @@ return;
 
   addMessage('user',msg);
   conversationHistory.push({role:'user',content:msg});
+  const priorHistory=conversationHistory.slice(0,-1).slice(-8);
   input.value='';input.style.height='auto';
   sendBtn.disabled=true;
+  inFlight=true;
+  try{
   showTyping();
 consentScopes=await window.mnGetConsent();
 
@@ -420,19 +425,19 @@ const layers=currentLayers?{action:currentLayers.l5.action,style:currentLayers.l
     const res=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':`Bearer ${session?.access_token||ANON_KEY}`},
-      body:JSON.stringify({text:msg,mode:'chat',layers,history:conversationHistory.slice(-8)})
+      body:JSON.stringify({text:msg,mode:'chat',layers,history:priorHistory})
     });
     if(!res.ok){const errText=await res.text();console.warn('Edge function error:',res.status,errText);throw new Error('edge_fn_error');}
     const data=await res.json();
     hideTyping();
-    let reply=data.reply||data.response||data.message||data.content||data.text||Object.values(data).find(v=>typeof v==='string'&&v.length>20)||generateLocalReply(msg);
+    let reply=data.reply||data.response||data.message||data.content||data.text;
+    if(!reply)throw new Error('empty_reply');
     if(data.safety){
 await replyWithSafety(msg);
-sendBtn.disabled=false;
 return;
 }
-if(window.MindNookGuardrail){
-      try{
+if(!window.MindNookGuardrail)throw new Error('guardrail_unavailable');
+
         const guardResult=await window.MindNookGuardrail.checkAndRegenerate(reply,{
           supabaseUrl:SUPABASE_URL,
           accessToken:session?.access_token||ANON_KEY,
@@ -441,7 +446,7 @@ if(window.MindNookGuardrail){
             const retryRes=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
               method:'POST',
               headers:{'Content-Type':'application/json','Authorization':`Bearer ${session?.access_token||ANON_KEY}`},
-              body:JSON.stringify({text:msg,mode:'chat',layers,corrective:true,history:conversationHistory.slice(-8)})
+              body:JSON.stringify({text:msg,mode:'chat',layers,corrective:true,history:priorHistory})
             });
             if(!retryRes.ok)throw new Error('guardrail_retry_failed');
             const retryData=await retryRes.json();
@@ -449,8 +454,6 @@ if(window.MindNookGuardrail){
           }
         });
         reply=guardResult.finalReply;
-      }catch(guardErr){console.warn('Guardrail check failed, using original reply:',guardErr.message);}
-    }
     addMessage('ai',reply);
     conversationHistory.push({role:'assistant',content:reply});
     if(window.MindNookExplanation){
@@ -479,33 +482,15 @@ if(window.MindNookGuardrail){
       }
     }
   }catch(err){
-    console.warn('AI call failed, using local response:',err);
+    console.warn('AI call failed:',err);
     hideTyping();
-    const localReply=generateLocalReply(msg);
-    addMessage('ai',localReply);
-    conversationHistory.push({role:'assistant',content:localReply});
+    addMessage('ai','AI unavailable. Please try again in a moment.');
   }
-
-  sendBtn.disabled=false;
-}
-
-function generateLocalReply(msg){
-  const m=msg.toLowerCase();
-  const hasEntries=userEntries.length>0;
-  if(!hasEntries){return"Your reflective journey is just beginning — and that matters. Nook AI builds its understanding of your emotional patterns, vocabulary growth, and recurring themes from your journal entries. Once you've written a few reflections, I'll be able to offer you deeply personalized insights about your emotional landscape.\n\nFor now, I'm here to listen. What's on your mind today?";}
-  const sentiments=userEntries.map(e=>e.sentiment||'Neutral');
-  const posCount=sentiments.filter(s=>s==='Positive').length;
-  const negCount=sentiments.filter(s=>s==='Negative').length;
-  const moodPct=Math.round(posCount/userEntries.length*100);
-  const avgWords=Math.round(userEntries.reduce((a,e)=>a+(e.word_count||0),0)/userEntries.length);
-  const recentSentiment=userEntries[0]?.sentiment||'Neutral';
-  if(m.includes('anxious')||m.includes('anxiety')||m.includes('stress')||m.includes('stressed')){return`Looking across your ${userEntries.length} entries, stress and anxiety tend to surface most in entries written later in the day — and often coincide with periods where your word count shifts noticeably.\n\nYour most recent entry carried a ${recentSentiment.toLowerCase()} tone. If you've been feeling anxious lately, it may be worth noticing what was happening in the hours before you sat down to write — those environmental patterns tend to matter a great deal.\n\nWhat's been weighing on you specifically?`;}
-  if(m.includes('pattern')||m.includes('patterns')||m.includes('emotional')){return`Across your ${userEntries.length} entries, a few patterns emerge clearly. ${moodPct}% of your reflections carry positive sentiment, which is a meaningful baseline. The entries with the most emotional depth tend to appear when you're processing something complex.\n\nNegative sentiment has appeared in ${Math.round(negCount/userEntries.length*100)}% of entries. These aren't failures — they're often your most revealing writing.\n\nWould you like me to explore what themes surface during those lower periods?`;}
-  if(m.includes('writing')||m.includes('evolve')||m.includes('vocabulary')||m.includes('vocab')){return`Your writing shows real growth. You average ${avgWords} words per entry, and your lexical diversity reflects a genuinely expanding expressive range.\n\nThe entries where you write most freely tend to be the most emotionally honest, and that honesty is where vocabulary naturally grows. You're developing a more precise language for your inner life.`;}
-  if(m.includes('positive')||m.includes('better')||m.includes('improv')){return`${moodPct}% of your reflections carry positive sentiment — and your most recent entries show a ${recentSentiment.toLowerCase()} emotional tone.\n\nPositive growth in journaling isn't always linear. The fact that you're here, reflecting consistently, is itself the most reliable indicator of emotional resilience.\n\nWhat feels different for you lately?`;}
-  if(m.includes('burnout')||m.includes('exhausted')||m.includes('tired')){return`Burnout tends to show up in writing before we consciously name it — shorter entries, repetitive phrasing, reduced emotional range.\n\nIf you're feeling depleted right now, your mind is communicating something real. Rest isn't a retreat from reflection — sometimes it's the most honest response.\n\nWhat does a lower-demand day look like for you?`;}
-  if(m.includes('summar')||m.includes('overview')){return`Here's what your journal history reveals: ${userEntries.length} total reflections, with ${moodPct}% positive sentiment overall. Your average entry is ${avgWords} words.\n\nThe most recent tone in your writing is ${recentSentiment.toLowerCase()}.\n\nYour consistency here is worth something. Most people think about journaling. You actually do it.`;}
-  return`Looking at your ${userEntries.length} entries, your current mood trend shows ${moodPct}% positive sentiment, and your most recent entry was ${recentSentiment.toLowerCase()}. Your most reflective writing tends to unlock something real about whatever you were carrying at the time.\n\nIf you'd like, I can go deeper on your sentiment trend, your recurring themes, or how your writing style has changed.`;
+  }finally{
+    hideTyping();
+    inFlight=false;
+    sendBtn.disabled=chatInput.value.trim().length===0;
+  }
 }
 
 function usePrompt(el){
@@ -558,7 +543,7 @@ async function init(){
   await loadUserData();
   setTimeout(()=>{
     const greeting=userEntries.length>0
-      ?`Hey, I'm Nook AI — a reflective companion woven from your own journal. I notice the patterns you might not see yourself: the moods, the words you return to, the story shape underneath it all.\n\nI've been reading through your ${userEntries.length} entries, and lately your writing carries a ${userEntries[0]?.sentiment||'thoughtful'} tone — ${Math.round(userEntries.filter(e=>e.sentiment==='Positive').length/userEntries.length*100)}% of your history leans that way, in fact.\n\nWhat would you like to explore together?`
+      ?`Hey, I'm Nook AI — a reflective companion woven from your own journal. I notice the patterns you might not see yourself: the moods, the words you return to, the story shape underneath it all.\n\nI've been reading through your ${userEntries.length} most recent of ${totalEntryCount} total entries, and lately your writing carries a ${userEntries[0]?.sentiment||'thoughtful'} tone — ${Math.round(userEntries.filter(e=>e.sentiment==='Positive').length/userEntries.length*100)}% of those recent entries lean positive.\n\nWhat would you like to explore together?`
       :`Hey, I'm Nook AI — a reflective companion woven from your own journal. I notice the patterns you might not see yourself: the moods, the words you return to, the story shape underneath it all.\n\nRight now your journal is just beginning, so I don't have much to go on yet. Write a few reflections in the Canvas, and I'll start to notice the patterns that make your story yours.\n\nFor now — what's on your mind?`;
     addMessage('ai',greeting);
   },600);
@@ -566,11 +551,18 @@ async function init(){
 
 const chatInput=document.getElementById('chatInput');
 const sendBtn=document.getElementById('sendBtn');
+let inFlight=false;
+let totalEntryCount=0;
+
+function isAcuteRisk(text){
+  return !!(window.MindNookCrisisScreen&&window.MindNookCrisisScreen.screenForAcuteRisk(text).triggered);
+}
 
 chatInput.addEventListener('input',function(){
   this.style.height='auto';
   this.style.height=Math.min(this.scrollHeight,100)+'px';
-  sendBtn.disabled=this.value.trim().length===0;
+  const text=this.value.trim();
+  sendBtn.disabled=!text||(inFlight&&!isAcuteRisk(text));
 });
 
 chatInput.addEventListener('keydown',function(e){
