@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { loadConsent } from "../_shared/common.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -177,6 +178,14 @@ serve(async (req) => {
     const body = await req.json();
     const { mode, sentiment_score, entry_id } = body;
 
+    const scopes = await loadConsent(supabase, user.id);
+    if (!scopes.temporal || !scopes.sentiment) {
+      return new Response(JSON.stringify({
+        label: "disabled", direction: "neutral", probabilities: {},
+        attentionContributors: [], hiddenState: [], disabled: true,
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const { count } = await supabase
       .from("journal_entries")
       .select("id", { count: "exact", head: true })
@@ -244,7 +253,7 @@ serve(async (req) => {
       label, direction, probabilities, attentionContributors, hiddenState: hCurrent,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), {
+    return new Response(JSON.stringify({ error: "Temporal analysis failed" }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
