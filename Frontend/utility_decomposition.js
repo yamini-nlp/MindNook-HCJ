@@ -10,7 +10,8 @@ window.MindNookUtility = (function () {
     const sentimentScore = l1.sentiment === 'Positive' ? 1 : l1.sentiment === 'Negative' ? -1 : 0;
     const trendScore = l3.direction === 'up' ? 1 : l3.direction === 'down' ? -1 : 0;
     const goalScore = l4.score != null ? (l4.score - 50) / 50 : 0;
-    const pragScore = l2.dominant === 'help-seeking' ? 1 : l2.dominant === 'question' ? 0.5 : 0;
+    const dominant = String(l2.dominant || '').replace(/_/g, '-');
+    const pragScore = dominant === 'help-seeking' ? 1 : dominant === 'question' ? 0.5 : 0;
     return { sentimentScore, trendScore, goalScore, pragScore };
   }
 
@@ -32,7 +33,7 @@ window.MindNookUtility = (function () {
       if (s.includes('negative')) return 25;
       return 50;
     });
-    const recentLow = scores.length >= 3 && scores.slice(-3).every(s => s < 35);
+    const recentLow = scores.length >= 3 && scores.slice(0, 3).every(s => s < 35);
     const concerning = (l3.direction === 'down' && l1.sentiment === 'Negative') || recentLow;
     const gentleActions = ['support', 'intervene'];
     let safety;
