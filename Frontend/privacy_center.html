@@ -2,13 +2,14 @@
 <html lang="en" class="mn-auth-pending">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://www.transparenttextures.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MindNook — Privacy Center</title>
 <link rel="icon" type="image/x-icon" href="./images/mindnook-logo.ico">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" integrity="sha384-fCAW/rDWORTbQXSiB7mOg0QtQ5c+r0f544y6XoKjuVva0nMBlCpNUjiFeG5iMdS3" crossorigin="anonymous"></script>
 <script src="env.js"></script>
 <script src="auth.js"></script>
 <script src="a11y_utils.js"></script>
@@ -233,12 +234,12 @@ async function loadCalibrationWizard(){
         intervention_preference:matchedPreset||'custom',
       },{onConflict:'user_id'});
       if(error)throw error;
-      localStorage.setItem('mindnook_cfp',String(values.cfp));
-      localStorage.setItem('mindnook_cfn',String(values.cfn));
-      if(values.w_task!=null)localStorage.setItem('mindnook_w_task',String(values.w_task));
-      if(values.w_safety!=null)localStorage.setItem('mindnook_w_safety',String(values.w_safety));
-      if(values.lambda_privacy!=null)localStorage.setItem('mindnook_lambda_privacy',String(values.lambda_privacy));
-      if(values.lambda_autonomy!=null)localStorage.setItem('mindnook_lambda_autonomy',String(values.lambda_autonomy));
+      mnStore.setItem('mindnook_cfp',String(values.cfp));
+      mnStore.setItem('mindnook_cfn',String(values.cfn));
+      if(values.w_task!=null)mnStore.setItem('mindnook_w_task',String(values.w_task));
+      if(values.w_safety!=null)mnStore.setItem('mindnook_w_safety',String(values.w_safety));
+      if(values.lambda_privacy!=null)mnStore.setItem('mindnook_lambda_privacy',String(values.lambda_privacy));
+      if(values.lambda_autonomy!=null)mnStore.setItem('mindnook_lambda_autonomy',String(values.lambda_autonomy));
     }
   });
 }
@@ -516,7 +517,7 @@ async function confirmDelete(){
     const data=await res.json();
     if(!res.ok)throw new Error(data.message||data.error||'delete_failed');
     setStatus(statusEl,'Your journal data has been deleted. Your account remains active.','success');
-    try{localStorage.removeItem('mindnook_last_entry_id');localStorage.removeItem('latestAnalysis');localStorage.removeItem('latestJournalText');}catch(e){}
+    try{['mindnook_last_entry_id','mindnook_last_entry_content','mindnook_last_entry_sentiment','mindnook_canvas_draft','mindnook_goals'].forEach(k=>mnStore.removeItem(k));mnStore.removeItem('latestAnalysis');mnStore.removeItem('latestJournalText');}catch(e){}
     setTimeout(closeDeleteConfirm,3000);
   }catch(e){
     setStatus(statusEl,e.message||'Deletion failed — please try again.','error');
