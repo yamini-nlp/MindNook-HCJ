@@ -79,5 +79,32 @@ window.MindNookCrisisBanner = (function () {
     }
   }
 
-  return { loadResource, renderAcuteBanner, renderPatternCard };
+  async function checkUnacknowledged() {
+    const sb = window.__sb;
+    const user = window.__user;
+    if (!sb || !user) return;
+    try {
+      const { data } = await sb.from('escalation_events').select('id').eq('user_id', user.id).eq('type', 'acute').eq('acknowledged', false).limit(1);
+      if (!data || !data.length) return;
+      const country = window.mnGetCountry ? await window.mnGetCountry() : 'international';
+      renderAcuteBanner(await loadResource(country), async () => {
+        try {
+          await sb.from('escalation_events').update({ acknowledged: true }).eq('user_id', user.id).eq('type', 'acute').eq('acknowledged', false);
+        } catch (e) {}
+      });
+    } catch (e) {}
+  }
+
+  return { loadResource, renderAcuteBanner, renderPatternCard, checkUnacknowledged };
+})();
+
+(function () {
+  if (!window.addEventListener) return;
+  const check = () => window.MindNookCrisisBanner.checkUnacknowledged();
+  const whenParsed = () => {
+    if (typeof document !== 'undefined' && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check, { once: true });
+    else check();
+  };
+  if (window.__authReady) whenParsed();
+  else window.addEventListener('auth-ready', whenParsed, { once: true });
 })();
