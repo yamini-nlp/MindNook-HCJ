@@ -355,8 +355,25 @@ async function enterMindNook(){
   document.getElementById('countryError').style.display='none';
 
   const btn=document.getElementById('enterBtn');
+  const btnMarkup=btn.innerHTML;
   btn.disabled=true;
   btn.textContent='Saving…';
+
+  let saveStatus=document.getElementById('saveStatus');
+  if(!saveStatus){
+    saveStatus=document.createElement('div');
+    saveStatus.id='saveStatus';
+    saveStatus.setAttribute('role','alert');
+    saveStatus.style.cssText='margin-top:12px;font-size:0.82rem;color:var(--rose,#c47a8a)';
+    btn.insertAdjacentElement('afterend',saveStatus);
+  }
+  saveStatus.textContent='';
+  const fail=(label,error)=>{
+    console.warn(label,error);
+    saveStatus.textContent='Could not save your setup. Please check your connection and try again.';
+    btn.innerHTML=btnMarkup;
+    btn.disabled=false;
+  };
 
   const user=window.mnRequireUser();
   if(!user){return;}
@@ -389,7 +406,7 @@ async function enterMindNook(){
   if(wizardValues.lambda_autonomy!=null)mnStore.setItem('mindnook_lambda_autonomy',String(wizardValues.lambda_autonomy));
 
   try{
-    await sb.from('user_preferences').upsert({
+    const{error}=await sb.from('user_preferences').upsert({
       user_id:user.id,
       goals:selectedGoals,
       initial_emotions:selectedEmotions,
@@ -405,19 +422,18 @@ async function enterMindNook(){
       intervention_preference:interventionPreference,
       country:countryVal
     },{onConflict:'user_id'});
+    if(error)throw error;
   }catch(e){
-    console.warn('Could not save preferences to Supabase (non-fatal):',e);
+    fail('Could not save preferences:',e);
+    return;
   }
 
   try{
-    await sb.from('user_goals').delete().eq('user_id',user.id).eq('source','onboarding').eq('type','explicit');
-    if(selectedGoals.length){
-      await sb.from('user_goals').insert(selectedGoals.map(text=>({
-        user_id:user.id,text,type:'explicit',confidence:1.0,source:'onboarding',status:'active'
-      })));
-    }
+    const{error}=await sb.rpc('replace_onboarding_goals',{goal_texts:selectedGoals});
+    if(error)throw error;
   }catch(e){
-    console.warn('Could not sync typed goals (non-fatal):',e);
+    fail('Could not sync typed goals:',e);
+    return;
   }
 
   const consentScopes={
@@ -428,9 +444,11 @@ async function enterMindNook(){
     ai_full_history:document.getElementById('consent-ai_full_history').classList.contains('on'),
   };
   try{
-    await sb.from('user_consent_scopes').upsert({user_id:user.id,...consentScopes},{onConflict:'user_id'});
+    const{error}=await sb.from('user_consent_scopes').upsert({user_id:user.id,...consentScopes},{onConflict:'user_id'});
+    if(error)throw error;
   }catch(e){
-    console.warn('Could not save consent scopes (non-fatal):',e);
+    fail('Could not save consent scopes:',e);
+    return;
   }
 
   window.location.href='dashboard.html';
