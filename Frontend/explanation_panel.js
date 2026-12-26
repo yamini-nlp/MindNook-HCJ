@@ -116,12 +116,13 @@ window.MindNookExplanation = (function () {
       statusEl.textContent = 'Sending...';
       try {
         if (!ctx || !ctx.supabaseClient) throw new Error('no_client');
-        await ctx.supabaseClient.from('explanation_feedback').insert([{
+        const { error } = await ctx.supabaseClient.from('explanation_feedback').insert([{
           user_id: ctx.userId || null,
           entry_id: ctx.entryId || null,
           disagreed_layer: layerSelect.value,
           comment: (commentEl.value || '').slice(0, 500),
         }]);
+        if (error) throw error;
         statusEl.textContent = 'Thanks — feedback received.';
         commentEl.value = '';
       } catch (err) {
