@@ -1,22 +1,15 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { withCors } from "../_shared/common.ts";
 
 function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json", ...extraHeaders },
+    headers: { "Content-Type": "application/json", ...extraHeaders },
   });
 }
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-
+serve(withCors(async (req) => {
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
     const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -68,7 +61,7 @@ serve(async (req) => {
       const failedTable = tables[firstErrorIndex];
       const dbMessage = results[firstErrorIndex].error?.message || "Unknown database error";
       console.error(`privacy-export: query failed for table "${failedTable}":`, dbMessage);
-      return jsonResponse({ error: `Failed to gather export data (${failedTable}): ${dbMessage}` }, 500);
+      return jsonResponse({ error: "Failed to gather export data" }, 500);
     }
 
     const exportPayload = {
@@ -87,6 +80,7 @@ serve(async (req) => {
       "Content-Disposition": `attachment; filename="mindnook-export-${userId}.json"`,
     });
   } catch (err) {
+    console.error("privacy-export failed:", err);
     return jsonResponse({ error: "Unexpected server error" }, 500);
   }
-});
+}));
