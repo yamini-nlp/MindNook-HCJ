@@ -66,12 +66,14 @@ serve(withCors(async (req) => {
     await deleteByUser("user_temporal_state");
     await deleteByUser("user_goals");
     await deleteByUser("journal_entries");
+    await deleteByUser("user_preferences");
 
     return jsonResponse({
       success: true,
       user_id: userId,
       deleted: deletionResults,
       account_preserved: true,
+      retained: ["user_consent_scopes", "api_rate_limits"],
     });
   } catch (err) {
     console.error("privacy-delete failed:", err);
