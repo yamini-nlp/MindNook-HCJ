@@ -179,6 +179,7 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
 const ANON=window._env.SUPABASE_ANON_KEY;
 function themeVar(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim();}
 let lastTone=null;
+let toneChartInst=null;
 document.addEventListener('mindnook:themechange',function(){
 if(lastTone)drawDonut(lastTone.pos,lastTone.neg,lastTone.neu);
 });
@@ -208,7 +209,8 @@ function drawDonut(pos,neg,neu){
     lastTone={pos,neg,neu};
     const ctx=document.getElementById('tone-chart').getContext('2d');
     const bc=themeVar('--chart-doughnut-border');
-    new Chart(ctx,{type:'doughnut',data:{datasets:[{data:[pos||0.001,neg||0.001,neu||0.001],backgroundColor:['rgba(91,196,168,0.82)','rgba(196,118,138,0.82)','rgba(155,142,160,0.55)'],borderColor:[bc,bc,bc],borderWidth:3}]},options:{cutout:'72%',plugins:{legend:{display:false},tooltip:{enabled:false}},animation:{duration:1000}}});
+    if(toneChartInst)toneChartInst.destroy();
+    toneChartInst=new Chart(ctx,{type:'doughnut',data:{datasets:[{data:[pos||0.001,neg||0.001,neu||0.001],backgroundColor:['rgba(91,196,168,0.82)','rgba(196,118,138,0.82)','rgba(155,142,160,0.55)'],borderColor:[bc,bc,bc],borderWidth:3}]},options:{cutout:'72%',plugins:{legend:{display:false},tooltip:{enabled:false}},animation:{duration:1000}}});
     document.getElementById('tone-pos-n').innerText=pos;
     document.getElementById('tone-neg-n').innerText=neg;
     document.getElementById('tone-neu-n').innerText=neu;
