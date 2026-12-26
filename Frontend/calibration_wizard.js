@@ -21,13 +21,6 @@ window.MindNookCalibrationWizard = (function () {
     reflect: { label: 'Reflective', desc: 'Reflect back what was shared, neutrally.' },
   };
 
-  let styleInjected = false;
-
-  function injectStyleFallback() {
-    if (styleInjected || document.getElementById('calibration_wizard_css')) return;
-    styleInjected = true;
-  }
-
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
   }
@@ -72,12 +65,12 @@ window.MindNookCalibrationWizard = (function () {
   }
 
   function renderCalibrationWizard(containerEl, opts) {
-    injectStyleFallback();
     if (!containerEl) return null;
     const options = opts || {};
     let cfp = clamp(options.initialCfp != null ? options.initialCfp : PRESETS.balanced.cfp, 0.1, 0.9);
     let cfn = clamp(options.initialCfn != null ? options.initialCfn : PRESETS.balanced.cfn, 0.1, 0.9);
-    let weights = { ...DEFAULT_WEIGHTS, ...(options.initialWeights || {}) };
+    const pickWeights = source => Object.fromEntries(Object.keys(DEFAULT_WEIGHTS).filter(key => Number.isFinite(source && source[key])).map(key => [key, source[key]]));
+    let weights = { ...DEFAULT_WEIGHTS, ...pickWeights(options.initialWeights) };
     const showSaveButton = !!options.showSaveButton;
     const showWeightSliders = options.showWeightSliders !== false && !!(window.MindNookUtility && window.MindNookUtility.WEIGHTS_CONFIGURABLE);
 
@@ -309,7 +302,7 @@ window.MindNookCalibrationWizard = (function () {
         if (!next) return;
         if (next.cfp != null) { cfp = clamp(next.cfp, 0.1, 0.9); cfpSlider.value = String(cfp); cfpVal.textContent = cfp.toFixed(2); }
         if (next.cfn != null) { cfn = clamp(next.cfn, 0.1, 0.9); cfnSlider.value = String(cfn); cfnVal.textContent = cfn.toFixed(2); }
-        weights = { ...weights, ...next };
+        weights = { ...weights, ...pickWeights(next) };
         emitChange();
       },
       destroy() {
