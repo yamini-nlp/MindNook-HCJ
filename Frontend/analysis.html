@@ -10,6 +10,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="env.js"></script>
 <script src="auth.js"></script>
+<script src="sentiment_lexicon.js"></script>
 <script src="app.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
 <script src="hyperbole_lexicon.js"></script>
@@ -263,20 +264,10 @@ document.addEventListener('mindnook:themechange',function(){
 });
 
 function sentimentScore(e){
-    if(e.sentiment_score!=null)return e.sentiment_score;
-    if(e.positive_word_count>0||e.negative_word_count>0){
-        const wc=e.word_count||1;
-        const score=50+((e.positive_word_count-e.negative_word_count)/wc)*50;
-        return Math.max(0,Math.min(100,Math.round(score)));
-    }
-    if(!e.sentiment)return 50;
-    const s=e.sentiment.toLowerCase();
-    if(s.includes('positive'))return 75;
-    if(s.includes('negative'))return 25;
-    return 50;
+    return window.MindNookBaseline.computeNumericSentimentScore(e);
 }
 
-const NEGATION_WORDS=new Set(['not','never','no','without','hardly','barely','scarcely','neither','nor','cannot','cant',"can't","won't","don't","doesn't","didn't","isn't","aren't","wasn't","weren't"]);
+const NEGATION_WORDS=window.MindNookSentiment.NEGATION;
 
 function hasNegationBefore(words,index){
     for(let i=Math.max(0,index-3);i<index;i++){
@@ -288,7 +279,7 @@ function hasNegationBefore(words,index){
 
 function computeEmotionIntensity(data){
     const emotionMap={Joy:0,Calm:0,Hope:0,Uncertain:0,Melancholy:0};
-    const posWords=new Set(['happy','joy','glad','grateful','love','hopeful','hope','excited','inspired','motivated','wonderful','great','good','cheerful','delight','satisfied','bright','thrilled','confident','fulfilled','playful','serene','sunny','alive','fun','laugh','smile','celebrate','grow','growth','peace','calm','content','proud','warm','free','elated','ecstatic','blessed','radiant','refreshed','uplifted','vibrant','appreciative','brave','caring','creative','eager','generous','gentle','glowing','healing','kind','light','mindful','nurturing','open','patient','resilient','safe','strong','tender','trusting','whole','wise','enjoy','achievement','accomplish','success','progress','adventure','positive','empowered','lively']);
+    const posWords=window.MindNookSentiment.POSITIVE;
     const calmWords=new Set(['calm','peace','peaceful','serene','content','still','quiet','gentle','patient','soft','ease','rest','breathe','steady','grounded','balanced','tranquil','relaxed','composed','settled','centered','mindful','present','unhurried','restful','undisturbed','placid','harmonious']);
     const hopeWords=new Set(['hope','hopeful','optimistic','inspired','motivation','dream','future','forward','progress','grow','growth','possible','believe','trust','faith','aspire','vision','anticipate','expect','wish','yearn','eager','aspiration','prospect','promise','potential','encourage','uplift','bright','opportunity','renewal']);
     const uncertainWords=new Set(['uncertain','confused','lost','unsure','doubt','unclear','worried','anxious','nervous','hesitant','wondering','maybe','perhaps','unknown','afraid','apprehensive','indecisive','ambivalent','perplexed','baffled','puzzled','bewildered','disoriented','vulnerable','insecure','uneasy','restless','unsettled','troubled','wary','skeptical']);
