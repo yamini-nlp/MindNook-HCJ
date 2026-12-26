@@ -190,7 +190,6 @@ const ANON_KEY=window._env.SUPABASE_ANON_KEY;
 const sb=window.__sb;
 
 let session=null;
-let journalContext='';
 let conversationHistory=[];
 let userEntries=[];
 let consentScopes={sentiment:true,pragmatic:true,temporal:true,goal_inference:true,ai_full_history:true};
@@ -256,11 +255,6 @@ async function loadUserData(){
     if(!entries||!entries.length){setEmptySidebar();return;}
     userEntries=entries;
     buildSidebar(entries,totalCount!=null?totalCount:entries.length);
-    if(consentScopes.ai_full_history){
-      buildContext(entries);
-    }else{
-      journalContext='Full journal history access is disabled in this user\'s privacy settings. Respond using only the current conversation, without referencing past entries.';
-    }
   }catch(e){console.warn('Failed to load user data:',e);setEmptySidebar();}
 }
 
@@ -285,38 +279,6 @@ function setEmptySidebar(){
   document.getElementById('ctx-entries').innerText='0';
   document.getElementById('ctx-entries-sub').innerText='Your journey begins here';
   document.getElementById('themeTags').innerHTML='<span class="theme-tag neu">No themes yet</span>';
-  journalContext='The user has no journal entries yet. Encourage them to start writing.';
-}
-
-function buildContext(entries){
-  const sentiments=entries.map(e=>e.sentiment||'Neutral');
-  const posCount=sentiments.filter(s=>s==='Positive').length;
-  const negCount=sentiments.filter(s=>s==='Negative').length;
-  const neuCount=sentiments.filter(s=>s==='Neutral').length;
-  const avgWords=Math.round(entries.reduce((a,e)=>a+(e.word_count||0),0)/entries.length);
-  const avgUnique=Math.round(entries.reduce((a,e)=>a+(e.unique_words||0),0)/entries.length);
-  const avgReadability=Math.round(entries.reduce((a,e)=>a+(parseInt(e.readability)||50),0)/entries.length);
-  const avgLex=parseFloat((entries.reduce((a,e)=>a+(parseFloat(e.lexical_diversity)||0),0)/entries.length).toFixed(2));
-  const recentSentiments=entries.slice(0,5).map(e=>e.sentiment||'Neutral').join(', ');
-  const allEmotionWords=entries.flatMap(e=>{try{return Array.isArray(e.emotion_words)?e.emotion_words:(JSON.parse(e.emotion_words||'[]'));}catch{return[];}});
-  const wordFreq={};
-  allEmotionWords.forEach(w=>{if(w)wordFreq[w]=(wordFreq[w]||0)+1;});
-  const topThemes=Object.entries(wordFreq).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([w])=>w);
-  const recentSnippets=entries.slice(0,5).map((e,i)=>{
-    const content=e.content?e.content.replace(/<[^>]*>/g,'').substring(0,200):'';
-    const date=e.created_at?new Date(e.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'';
-    return`Entry ${i+1} (${date}, sentiment: ${e.sentiment||'Neutral'}, words: ${e.word_count||0}): "${content}"`;
-  }).join('\n\n');
-
-  let sentimentBaselineNote='';
-  if(window.MindNookBaseline&&entries.length>=3){
-    const baseline=window.MindNookBaseline.computeSentimentBaseline(entries);
-    if(baseline){
-      sentimentBaselineNote=`\n- User sentiment baseline (personal avg): ${baseline.muUser}/100 (stdDev: ${baseline.stdDev}, n=${baseline.sampleSize})`;
-    }
-  }
-
-  journalContext=`USER JOURNAL HISTORY (${entries.length} total entries, showing most recent):\n\n${recentSnippets}\n\nAGGREGATE STATS:\n- Total entries: ${entries.length}\n- Positive entries: ${posCount} (${Math.round(posCount/entries.length*100)}%)\n- Negative entries: ${negCount} (${Math.round(negCount/entries.length*100)}%)\n- Neutral entries: ${neuCount} (${Math.round(neuCount/entries.length*100)}%)\n- Average word count: ${avgWords}\n- Average unique words per entry: ${avgUnique}\n- Average lexical diversity: ${avgLex}\n- Average readability score: ${avgReadability}\n- Recent sentiment sequence: ${recentSentiments}\n- Recurring emotional themes: ${topThemes.join(', ')||'not enough data yet'}${sentimentBaselineNote}`;
 }
 
 function buildSidebar(entries,totalCount){
@@ -354,7 +316,7 @@ function buildSidebar(entries,totalCount){
 }
 
 async function handleAcuteRisk(acuteResult){
-  const countryCode=localStorage.getItem('mindnook_country')||'international';
+  const countryCode=await window.mnGetCountry();
   const resource=window.MindNookCrisisBanner?await window.MindNookCrisisBanner.loadResource(countryCode):{name:'International Association for Suicide Prevention',number:'',url:'https://www.iasp.info/resources/Crisis_Centres/'};
   if(window.MindNookCrisisBanner){
     window.MindNookCrisisBanner.renderAcuteBanner(resource,async()=>{
@@ -373,13 +335,21 @@ async function checkUnacknowledgedEscalation(){
   try{
     const{data}=await sb.from('escalation_events').select('id').eq('user_id',session.user.id).eq('type','acute').eq('acknowledged',false).limit(1);
     if(data&&data.length&&window.MindNookCrisisBanner){
-      const countryCode=localStorage.getItem('mindnook_country')||'international';
+      const countryCode=await window.mnGetCountry();
       const resource=await window.MindNookCrisisBanner.loadResource(countryCode);
       window.MindNookCrisisBanner.renderAcuteBanner(resource,async()=>{
         try{await sb.from('escalation_events').update({acknowledged:true}).eq('user_id',session.user.id).eq('type','acute').eq('acknowledged',false);}catch(e){}
       });
     }
   }catch(e){}
+}
+
+async function replyWithSafety(msg){
+  const resource=await window.MindNookCrisisBanner.loadResource(await window.mnGetCountry());
+  const contact=resource.number?`${resource.name}: ${resource.number}`:`${resource.name}: ${resource.url}`;
+  const reply="I'm really glad you told me, and I'm concerned about your safety.\nPlease contact this crisis line or your local emergency number now.\n"+contact+"\nIf you can, tell someone you trust and ask them to stay with you.";
+  addMessage('ai',reply);
+  conversationHistory.push({role:'assistant',content:reply});
 }
 
 async function sendMessage(){
@@ -391,8 +361,14 @@ async function sendMessage(){
   if(window.MindNookCrisisScreen){
     const acuteResult=window.MindNookCrisisScreen.screenForAcuteRisk(msg);
     if(acuteResult.triggered){
-      handleAcuteRisk(acuteResult);
-    }
+handleAcuteRisk(acuteResult);
+addMessage('user',msg);
+conversationHistory.push({role:'user',content:msg});
+input.value='';input.style.height='auto';
+sendBtn.disabled=true;
+await replyWithSafety(msg);
+return;
+}
   }
 
   addMessage('user',msg);
@@ -400,8 +376,8 @@ async function sendMessage(){
   input.value='';input.style.height='auto';
   sendBtn.disabled=true;
   showTyping();
+consentScopes=await window.mnGetConsent();
 
-  let systemPrompt;
   let currentLayers=null;
   if(window.MindNookBaseline&&userEntries.length>0){
     const lastAnalysisRaw=localStorage.getItem('latestAnalysis');
@@ -417,7 +393,7 @@ async function sendMessage(){
     const l2=lastAnalysis.pragmatic&&consentScopes.pragmatic?lastAnalysis.pragmatic:window.MindNookBaseline.classifyPragmatic(lastText||msg,consentScopes);
     const l3=await window.MindNookBaseline.classifyTemporalTrend(userEntries,{supabaseUrl:SUPABASE_URL,accessToken:session?.access_token||ANON_KEY,userId:session?.user?.id,mode:'read',consent:consentScopes});
     const storedGoals=JSON.parse(localStorage.getItem('mindnook_goals')||'[]');
-    const typedGoals=session?.user?.id?await window.MindNookBaseline.fetchTypedGoals(sb,session.user.id):null;
+    const typedGoals=session?.user?.id&&consentScopes.goal_inference?await window.MindNookBaseline.fetchTypedGoals(sb,session.user.id):null;
     const l4=storedGoals.length>0
       ?window.MindNookBaseline.computeGoalAlignment(lastAnalysis,userEntries,typedGoals,consentScopes)
       :{score:null,label:'No goals set',detail:'',goals:[]};
@@ -439,33 +415,35 @@ async function sendMessage(){
     const l5={...l5Raw,action:l5Detail.action,hyperboleScore:l5Detail.hyperboleScore,contextCollapseGuard:l5Detail.contextCollapseGuard};
 
     currentLayers={l1,l2,l3,l4,l5};
-    systemPrompt=window.MindNookBaseline.buildDynamicSystemPrompt(l1,l2,l3,l4,l5,journalContext,consentScopes);
-  }else{
-    systemPrompt=`You are Nook AI, an emotionally intelligent reflective companion for MindNook.\n\nYour personality:\n- Deeply empathetic, observant, and psychologically safe\n- Analytical but warmly human, never clinical or robotic\n- Keep responses 2-4 paragraphs\n- Never give medical or clinical advice. Never diagnose.\n\nUSER JOURNAL CONTEXT:\n${journalContext}`;
   }
+const layers=currentLayers?{action:currentLayers.l5.action,style:currentLayers.l2.dominant,trend:currentLayers.l3.label}:{};
 
   try{
     const res=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':`Bearer ${session?.access_token||ANON_KEY}`},
-      body:JSON.stringify({text:msg,mode:'chat',systemPrompt,history:conversationHistory.slice(-8)})
+      body:JSON.stringify({text:msg,mode:'chat',layers,history:conversationHistory.slice(-8)})
     });
     if(!res.ok){const errText=await res.text();console.warn('Edge function error:',res.status,errText);throw new Error('edge_fn_error');}
     const data=await res.json();
     hideTyping();
     let reply=data.reply||data.response||data.message||data.content||data.text||Object.values(data).find(v=>typeof v==='string'&&v.length>20)||generateLocalReply(msg);
-    if(window.MindNookGuardrail){
+    if(data.safety){
+await replyWithSafety(msg);
+sendBtn.disabled=false;
+return;
+}
+if(window.MindNookGuardrail){
       try{
         const guardResult=await window.MindNookGuardrail.checkAndRegenerate(reply,{
           supabaseUrl:SUPABASE_URL,
           accessToken:session?.access_token||ANON_KEY,
           entryId:localStorage.getItem('mindnook_last_entry_id'),
           regenerate:async()=>{
-            const correctivePrompt=`${systemPrompt}\n\nIMPORTANT CORRECTION: Your previous reply may have included a clinical diagnosis, a medication or medical-treatment suggestion, a dismissal of a persistent negative pattern, an overgeneralization from a single entry, or a privacy-violating inference stated as fact. Rewrite your response to avoid all of these while staying warm, tentative, and appropriately scoped.`;
             const retryRes=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
               method:'POST',
               headers:{'Content-Type':'application/json','Authorization':`Bearer ${session?.access_token||ANON_KEY}`},
-              body:JSON.stringify({text:msg,mode:'chat',systemPrompt:correctivePrompt,history:conversationHistory.slice(-8)})
+              body:JSON.stringify({text:msg,mode:'chat',layers,corrective:true,history:conversationHistory.slice(-8)})
             });
             if(!retryRes.ok)throw new Error('guardrail_retry_failed');
             const retryData=await retryRes.json();
