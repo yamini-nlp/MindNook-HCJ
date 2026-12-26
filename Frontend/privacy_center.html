@@ -124,7 +124,7 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
 
   <div class="pcard">
     <h2>Delete my data</h2>
-    <p class="pcard-sub">Permanently removes your journal entries, goals, temporal state, escalation events, moderation events, and feedback history. Your account and login stay active — this only clears content.</p>
+    <p class="pcard-sub">Permanently deletes your journal entries, goals, preferences (including initial emotions and stress level), feedback, trend data, and safety and moderation records, and clears MindNook data saved in this browser. We keep your account, your privacy consent choices (so features you turned off stay off), and short-lived request counters used to prevent abuse. Data cached on your other devices stays there until you sign out on them.</p>
     <button class="pbtn danger" id="deleteOpenBtn" onclick="openDeleteConfirm()">Delete my journal data</button>
     <div class="delete-confirm" id="deleteConfirm">
       <label for="deletePhrase">Type <strong>DELETE MY DATA</strong> to confirm</label>
@@ -442,6 +442,24 @@ function buildDataPdf(data,session){
     });
   }
 
+  const safetyTables=[
+    ['Safety Escalations',data.escalation_events||[],['Type','Confidence','Acknowledged','Recorded'],e=>[pdfTitleCase(e.type),pdfPct(e.confidence),e.acknowledged?'Yes':'No',pdfDate(e.created_at)]],
+    ['Moderation Records',data.moderation_events||[],['Category','Confidence','Action','Recorded'],e=>[pdfPad(e.category),pdfPct(e.confidence),pdfPad(e.action_taken),pdfDate(e.created_at)]],
+  ];
+  safetyTables.forEach(([title,rows,head,toRow])=>{
+    doc.addPage();
+    const top=sectionTitle(`${title} (${rows.length})`,48);
+    doc.autoTable({
+      startY:top,
+      margin:{left:margin,right:margin},
+      theme:'grid',
+      styles:{fontSize:8.5},
+      headStyles:{fillColor:inkDark,textColor:[236,230,220],fontSize:8.5},
+      head:[head],
+      body:rows.length?rows.map(toRow):[['None','\u2014','\u2014','\u2014']],
+    });
+  });
+
   const pageCount=doc.internal.getNumberOfPages();
   for(let i=1;i<=pageCount;i++){
     doc.setPage(i);
@@ -516,8 +534,8 @@ async function confirmDelete(){
     });
     const data=await res.json();
     if(!res.ok)throw new Error(data.message||data.error||'delete_failed');
-    setStatus(statusEl,'Your journal data has been deleted. Your account remains active.','success');
-    try{['mindnook_last_entry_id','mindnook_last_entry_content','mindnook_last_entry_sentiment','mindnook_canvas_draft','mindnook_goals'].forEach(k=>mnStore.removeItem(k));mnStore.removeItem('latestAnalysis');mnStore.removeItem('latestJournalText');}catch(e){}
+    setStatus(statusEl,'Your data has been deleted. Your account and privacy choices are kept.','success');
+    try{mnStore.clearUser();}catch(e){}
     setTimeout(closeDeleteConfirm,3000);
   }catch(e){
     setStatus(statusEl,e.message||'Deletion failed — please try again.','error');
