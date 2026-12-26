@@ -2,11 +2,12 @@
 <html lang="en" class="mn-auth-pending">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://www.transparenttextures.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MindNook — Dashboard</title>
 <link rel="icon" type="image/x-icon" href="./images/mindnook-logo.ico">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="env.js"></script>
 <script src="auth.js"></script>
 <script src="a11y_utils.js"></script>
@@ -439,25 +440,20 @@ function renderMoodBars(entries){
 function renderEntries(entries){
   const el=document.getElementById('entryCards');
   if(!entries.length){el.innerHTML='<div class="entry-card" style="padding:32px;text-align:center;"><div class="sc-loading">No entries match.</div></div>';return;}
-  el.innerHTML=entries.slice(0,6).map(e=>{
+  el.replaceChildren(...entries.slice(0,6).map(e=>{
     const date=new Date(e.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'});
-    const rawContent=(e.content||'').replace(/<[^>]*>/g,'');
+    const rawContent=new DOMParser().parseFromString(String(e.content||''),'text/html').body.textContent||'';
     const preview=rawContent.slice(0,200)+(rawContent.length>200?'…':'');
-    return`<div class="entry-card">
-      <div>
-        <div class="ec-date">${date}</div>
-        <div class="ec-preview">${preview}</div>
-        <div class="ec-meta">
-          <div class="mood-tag">${e.sentiment||'—'}</div>
-          <div class="ec-sub">${e.sentence_count||0} sentences · ${e.mistake_count||0} corrections</div>
-        </div>
-      </div>
-      <div class="ec-right">
-        <div class="ec-words">${e.word_count||0}</div>
-        <div class="ec-wlbl">words</div>
-      </div>
-    </div>`;
-  }).join('');
+    const card=window.mnEl('div','entry-card');
+    const meta=window.mnEl('div','ec-meta');
+    meta.append(window.mnEl('div','mood-tag',e.sentiment||'—'),window.mnEl('div','ec-sub',`${e.sentence_count||0} sentences · ${e.mistake_count||0} corrections`));
+    const left=window.mnEl('div');
+    left.append(window.mnEl('div','ec-date',date),window.mnEl('div','ec-preview',preview),meta);
+    const right=window.mnEl('div','ec-right');
+    right.append(window.mnEl('div','ec-words',e.word_count||0),window.mnEl('div','ec-wlbl','words'));
+    card.append(left,right);
+    return card;
+  }));
 }
 
 function setFilter(el,filter){
@@ -497,11 +493,23 @@ async function fetchAIInsights(entries){
     const d=await res.json();
     const icons=['◎','◈','⊕','◐'];
     if(d.insights&&d.insights.length){
-      document.getElementById('insightList').innerHTML=d.insights.map((ins,i)=>`<div class="insight-item"><div class="ii-icon">${icons[i%4]}</div><div><div class="ii-label">${ins.label}</div><div class="ii-text">${ins.text}</div><div class="ii-delta">${ins.delta}</div></div></div>`).join('');
+      document.getElementById('insightList').replaceChildren(...d.insights.map((ins,i)=>{
+        const item=window.mnEl('div','insight-item');
+        const copy=window.mnEl('div');
+        copy.append(window.mnEl('div','ii-label',ins.label),window.mnEl('div','ii-text',ins.text),window.mnEl('div','ii-delta',ins.delta));
+        item.append(window.mnEl('div','ii-icon',icons[i%4]),copy);
+        return item;
+      }));
       document.getElementById('growth-tag').textContent='AI Generated';
     }
     if(d.aiCards&&d.aiCards.length){
-      document.getElementById('aiCards').innerHTML=d.aiCards.map(c=>`<div class="ai-card"><div class="ac-tag"><div class="ac-dot"></div>${c.tag}</div><div class="ac-text">${c.text}</div><div class="ac-footer">${c.footer}</div></div>`).join('');
+      document.getElementById('aiCards').replaceChildren(...d.aiCards.map(c=>{
+        const card=window.mnEl('div','ai-card');
+        const tag=window.mnEl('div','ac-tag');
+        tag.append(window.mnEl('div','ac-dot'),document.createTextNode(String(c.tag||'')));
+        card.append(tag,window.mnEl('div','ac-text',c.text),window.mnEl('div','ac-footer',c.footer));
+        return card;
+      }));
     }
   }catch(e){
     console.warn('AI insights failed',e);
@@ -538,14 +546,14 @@ async function initDashboard(){
   currentSession=window.__session;
   const name=user.user_metadata?.full_name||user.email?.split('@')[0]||'there';
   document.getElementById('navAvatar').textContent=name.charAt(0).toUpperCase();
-  document.getElementById('heroGreeting').innerHTML=`Good ${getTimeOfDay()}, <em>${capitalize(name)}.</em>`;
+  document.getElementById('heroGreeting').replaceChildren(`Good ${getTimeOfDay()}, `,window.mnEl('em','',`${capitalize(name)}.`));
 
   if(window.MindNookBaseline){
     await window.MindNookBaseline.syncGoalsFromSupabase(sb,user.id);
   }
 
   const{data:entries,error}=await sb.from('journal_entries').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(50);
-  if(error){console.error(error);document.getElementById('bannerText').textContent='Error: '+error.message;return;}
+  if(error){console.error(error);document.getElementById('bannerText').textContent='Could not load your entries. Please refresh and try again.';return;}
   allEntries=entries||[];
   let trueTotal=allEntries.length,earliestDate=null;
   if(allEntries.length){
@@ -612,7 +620,7 @@ async function initDashboard(){
 
   if(window.MindNookBaseline&&allEntries.length>=3){
     const sentimentBaseline=window.MindNookBaseline.computeSentimentBaseline(allEntries);
-    const lastRaw=localStorage.getItem('latestAnalysis');
+    const lastRaw=mnStore.getItem('latestAnalysis');
     if(lastRaw){
       try{
         const lastAnalysis=JSON.parse(lastRaw);
