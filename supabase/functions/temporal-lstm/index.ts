@@ -223,10 +223,10 @@ serve(withCors(async (req) => {
       .from("journal_entries")
       .select("id,created_at,sentiment_score")
       .eq("user_id", user.id)
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
       .limit(ATTENTION_WINDOW);
 
-    const attentionContributors = computeAttention(hCurrent, WEIGHTS, recentEntries ?? []);
+    const attentionContributors = computeAttention(hCurrent, WEIGHTS, [...(recentEntries ?? [])].reverse());
 
     if (mode === "update" && entry_id) {
       await supabase
