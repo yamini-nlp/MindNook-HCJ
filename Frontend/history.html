@@ -12,6 +12,8 @@
 <script src="env.js"></script>
 <script src="auth.js"></script>
 <script src="app.js"></script>
+<script src="crisis_screen.js"></script>
+<script src="crisis_banner.js"></script>
 <link rel="stylesheet" href="sidebar_nav.css">
 <link rel="stylesheet" href="design-tokens.css">
 <link rel="stylesheet" href="shared-components.css">
@@ -65,6 +67,16 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
 .empty .big{font-size:2.8rem;margin-bottom:18px;opacity:0.4;}
 .empty h2{font-family:'Playfair Display',serif;font-size:1.9rem;font-weight:400;color:var(--gold2);margin-bottom:10px;}
 .empty p{color:var(--text2);margin-bottom:26px;font-family:'DM Sans',sans-serif;}
+.search-wrap{margin:28px 60px 0;position:relative;z-index:2;}
+.search-wrap input,.entry-editor{width:100%;background:var(--card);border:1px solid var(--border2);border-radius:14px;padding:14px 18px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:0.9rem;}
+.entry-modal{border:1px solid var(--border2);border-radius:20px;background:var(--bg);color:var(--text);width:min(680px,92vw);max-height:85vh;margin:auto;padding:28px;}
+.entry-modal::backdrop{background:rgba(0,0,0,0.6);}
+.entry-body{white-space:pre-wrap;line-height:1.8;font-size:0.92rem;margin:18px 0;overflow-wrap:anywhere;}
+.entry-editor{min-height:260px;resize:vertical;margin:18px 0;line-height:1.8;}
+.entry-actions{display:flex;gap:10px;flex-wrap:wrap;}
+.entry-status{font-size:0.8rem;color:var(--text2);margin-top:12px;}
+[hidden]{display:none!important;}
+@media(max-width:900px){.search-wrap{margin:20px 20px 0;}}
 .loading-wrap{text-align:center;padding:60px;color:var(--text3);}
 .ring{width:36px;height:36px;border:1.5px solid var(--border);border-top-color:var(--gold2);border-radius:50%;animation:spin 0.85s linear infinite;margin:0 auto 14px;}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -104,6 +116,21 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
     <div class="cs-head">Sentiment Over Time</div>
     <div class="chart-wrap"><canvas id="moodChart"></canvas></div>
 </div>
+<div class="search-wrap" id="search-wrap" hidden>
+    <input type="search" id="entry-search" placeholder="Search your entries, moods or dates" aria-label="Search entries">
+</div>
+<dialog class="entry-modal" id="entry-modal" aria-labelledby="entry-title">
+    <h2 id="entry-title"></h2>
+    <div class="entry-body" id="entry-body"></div>
+    <textarea class="entry-editor" id="entry-editor" aria-label="Entry text" hidden></textarea>
+    <div class="entry-actions">
+        <button type="button" class="pill filled" id="entry-edit">Edit</button>
+        <button type="button" class="pill filled" id="entry-save" hidden>Save</button>
+        <button type="button" class="pill ghost" id="entry-delete">Delete</button>
+        <button type="button" class="pill ghost" id="entry-close">Close</button>
+    </div>
+    <div class="entry-status" id="entry-status" role="status"></div>
+</dialog>
 <div class="timeline" id="timeline">
     <div class="loading-wrap" id="loading">
         <div class="ring"></div>
@@ -164,53 +191,126 @@ y:{display:false,min:-0.3,max:2.3},
 }
 });
 }
-async function load(){
-const user=window.mnRequireUser();
-if(!user)return;
-const entries=await window.MindNookHistory.getHistory(user.id,1000);
-document.getElementById('loading').style.display='none';
-if(!entries||!entries.length){
-document.getElementById('empty').style.display='block';
-return;
+let currentEntry=null;
+let loadStarted=false;
+const byId=id=>document.getElementById(id);
+const modal=byId('entry-modal');
+function entryText(html){
+const doc=new DOMParser().parseFromString(String(html||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|div|li|h[1-6]|blockquote)>/gi,'$&\n'),'text/html');
+return doc.body.textContent.replace(/\n{3,}/g,'\n\n').trim();
 }
-document.getElementById('agg-row').style.display='flex';
-document.getElementById('agg-total').innerText=entries.length;
-document.getElementById('agg-pos').innerText=entries.filter(e=>e.sentiment==='Positive').length;
-document.getElementById('agg-neg').innerText=entries.filter(e=>e.sentiment==='Negative').length;
-document.getElementById('agg-neu').innerText=entries.filter(e=>e.sentiment==='Neutral'||!e.sentiment).length;
+function toHtml(text){
+return text.split('\n').map(line=>{const p=document.createElement('p');p.textContent=line;if(!line)p.appendChild(document.createElement('br'));return p.outerHTML;}).join('');
+}
+function renderStats(entries){
+const has=entries.length>0;
+byId('empty').style.display=has?'none':'block';
+byId('agg-row').style.display=has?'flex':'none';
+byId('chart-strip').style.display=has?'block':'none';
+byId('search-wrap').hidden=!has;
+if(!has)return;
+byId('agg-total').innerText=entries.length;
+byId('agg-pos').innerText=entries.filter(e=>e.sentiment==='Positive').length;
+byId('agg-neg').innerText=entries.filter(e=>e.sentiment==='Negative').length;
+byId('agg-neu').innerText=entries.filter(e=>e.sentiment==='Neutral'||!e.sentiment).length;
 let streak=0;
 const today=new Date();today.setHours(0,0,0,0);
 const days=new Set(entries.map(e=>new Date(e.created_at).toDateString()));
 for(let i=0;i<365;i++){const d=new Date(today);d.setDate(today.getDate()-i);if(days.has(d.toDateString()))streak++;else if(i>0)break;}
-document.getElementById('agg-streak').innerText=streak;
-document.getElementById('chart-strip').style.display='block';
-lastEntries=entries;
+byId('agg-streak').innerText=streak;
 buildMoodChart(entries);
-const months={};
-entries.forEach(e=>{
-const key=formatDate(e.created_at).month;
-if(!months[key])months[key]=[];
-months[key].push(e);
-});
-const tl=document.getElementById('timeline');
-Object.entries(months).forEach(([month,group],mi)=>{
-const lbl=document.createElement('div');
-lbl.className='period-label rise';
-lbl.style.animationDelay=(mi*0.06)+'s';
-lbl.innerText=month;
-tl.appendChild(lbl);
-group.forEach((entry,i)=>{
+}
+function renderTimeline(){
+const query=byId('entry-search').value.trim().toLowerCase();
+const matches=lastEntries.filter(e=>!query||[entryText(e.content),e.sentiment||'Neutral',formatDate(e.created_at).main].join(' ').toLowerCase().includes(query));
+const tl=byId('timeline');
+tl.replaceChildren();
+if(query&&!matches.length){tl.appendChild(window.mnEl('p','entry-status','No entries match your search.'));return;}
+let month='';
+matches.forEach(entry=>{
 const d=formatDate(entry.created_at);
+if(d.month!==month){month=d.month;tl.appendChild(window.mnEl('div','period-label',month));}
 const s=entry.sentiment||'Neutral';
-const row=document.createElement('div');
-row.className=`entry-row ${s} rise`;
-row.style.animationDelay=((mi*0.06)+(i*0.04)+0.08)+'s';
+const row=window.mnEl('div',`entry-row ${s}`);
+row.tabIndex=0;
+row.setAttribute('role','button');
 const left=window.mnEl('div','entry-left');
 left.append(window.mnEl('div','entry-date-main',d.main),window.mnEl('div','entry-date-sub',d.sub));
 row.append(left,window.mnEl('span',`badge ${s}`,`${SI[s]||'→'} ${s}`));
+row.addEventListener('click',()=>openEntry(entry));
+row.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openEntry(entry);}});
 tl.appendChild(row);
 });
+}
+function setEditing(on){
+byId('entry-body').hidden=on;
+byId('entry-editor').hidden=!on;
+byId('entry-edit').hidden=on;
+byId('entry-save').hidden=!on;
+}
+function openEntry(entry){
+currentEntry=entry;
+const d=formatDate(entry.created_at);
+byId('entry-title').textContent=`${d.main}, ${d.sub}`;
+byId('entry-body').textContent=entryText(entry.content);
+byId('entry-status').textContent='';
+setEditing(false);
+modal.showModal();
+}
+async function screenEdit(text,userId){
+const result=window.MindNookCrisisScreen.screenForAcuteRisk(text);
+if(!result.triggered)return;
+modal.close();
+const resource=await window.MindNookCrisisBanner.loadResource(await window.mnGetCountry());
+window.MindNookCrisisBanner.renderAcuteBanner(resource,async()=>{
+try{await sb.from('escalation_events').update({acknowledged:true}).eq('user_id',userId).eq('type','acute').eq('acknowledged',false);}catch(e){}
 });
+try{await sb.from('escalation_events').insert([{user_id:userId,type:'acute',confidence:result.confidence,acknowledged:false}]);}catch(e){}
+}
+async function saveEntry(){
+const user=window.mnRequireUser();
+const text=byId('entry-editor').value.trim();
+if(!user||!currentEntry)return;
+if(!text){byId('entry-status').textContent='An entry cannot be empty.';return;}
+const entry=currentEntry;
+if(text===entryText(entry.content)){setEditing(false);return;}
+await screenEdit(text,user.id);
+const changes={content:toHtml(text),word_count:text.split(/\s+/).length};
+byId('entry-save').disabled=true;
+const{data,error}=await sb.from('journal_entries').update(changes).eq('id',entry.id).eq('user_id',user.id).select('id');
+byId('entry-save').disabled=false;
+if(error||!data||!data.length){byId('entry-status').textContent='Could not save your changes.';return;}
+Object.assign(entry,changes);
+byId('entry-body').textContent=text;
+byId('entry-status').textContent='Saved. Mood and analysis still reflect the original text.';
+setEditing(false);
+renderTimeline();
+}
+async function deleteEntry(){
+const user=window.mnRequireUser();
+if(!user||!currentEntry||!window.confirm('Delete this entry permanently?'))return;
+const id=currentEntry.id;
+const{data,error}=await sb.from('journal_entries').delete().eq('id',id).eq('user_id',user.id).select('id');
+if(error||!data||!data.length){byId('entry-status').textContent='Could not delete this entry.';return;}
+lastEntries=lastEntries.filter(e=>e.id!==id);
+currentEntry=null;
+modal.close();
+renderStats(lastEntries);
+renderTimeline();
+}
+byId('entry-search').addEventListener('input',renderTimeline);
+byId('entry-edit').addEventListener('click',()=>{byId('entry-editor').value=entryText(currentEntry.content);byId('entry-status').textContent='Saving stores plain paragraphs and removes rich formatting.';setEditing(true);});
+byId('entry-save').addEventListener('click',saveEntry);
+byId('entry-delete').addEventListener('click',deleteEntry);
+byId('entry-close').addEventListener('click',()=>modal.close());
+async function load(){
+if(loadStarted)return;
+const user=window.mnRequireUser();
+if(!user)return;
+loadStarted=true;
+lastEntries=await window.MindNookHistory.getHistory(user.id,1000)||[];
+renderStats(lastEntries);
+renderTimeline();
 }
 if(window.__authReady){load();}
 window.addEventListener('auth-ready',load);
