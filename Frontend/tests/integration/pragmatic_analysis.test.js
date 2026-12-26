@@ -32,6 +32,7 @@ function makeSupabaseStub({ historyScores = [] } = {}) {
         },
         insert() { return this; },
         single: async () => ({ data: null }),
+        maybeSingle: async () => ({ data: null, error: null }),
       };
     },
   };
