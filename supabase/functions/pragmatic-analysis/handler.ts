@@ -483,7 +483,6 @@ export function createHandler(deps: EdgeFunctionDeps) {
           ...(scopes.pragmatic ? { layer2_pragmatic: pragData } : {}),
           ...(scopes.goal_inference ? { layer4_goal: goalData } : {}),
           layer5_action: l5,
-          layer5_breakdown: l5.breakdown,
           layer_enrichment_status: 'complete',
           hyperbole_flag: !!(collapseGuard && collapseGuard.collapseDetected),
           hyperbole_score: hyperboleScoreResult.score,
