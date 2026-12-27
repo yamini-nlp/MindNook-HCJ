@@ -1,6 +1,6 @@
 const sb=window.__sb;
 const EMOTIONS=['Calm','Hopeful','Anxious','Overwhelmed','Burned Out','Motivated','Disconnected','Neutral'];
-const FEATURE_LABELS={reminders:'In-app journaling reminders',weekly_summary:'Weekly emotional summaries',mood_tracking:'Longitudinal mood tracking',vocab_growth:'Vocabulary and writing growth',recommendations:'Reflect AI recommendations'};
+const FEATURE_LABELS={reminders:'Journaling reminders',weekly_summary:'Weekly emotional summaries',mood_tracking:'Longitudinal mood tracking',vocab_growth:'Vocabulary and writing growth',recommendations:'Reflect AI recommendations'};
 const SOURCES={onboarding:'From setup',user:'Added by you',inferred:'Inferred by AI'};
 let userId=null;
 let goals=[];
@@ -45,6 +45,9 @@ async function loadProfile(){
   byId('stress').value=prefs.stress_level??5;
   byId('stressVal').textContent=byId('stress').value;
   renderEmotions(Array.isArray(prefs.initial_emotions)?prefs.initial_emotions:[]);
+  byId('frequency').value=prefs.journaling_frequency||'';
+  byId('preferredTime').value=prefs.preferred_time||'';
+  byId('emailReminders').checked=prefs.email_reminders===true;
   const stored=prefs.feature_settings||{};
   renderFeatures(Object.fromEntries(window.mnFeatureKeys.map(key=>[key,stored[key]!==false])));
   byId('saveProfile').disabled=false;
@@ -57,6 +60,10 @@ async function saveProfile(){
   const{error}=await sb.from('user_preferences').upsert({
     user_id:userId,
     country:byId('country').value,
+    journaling_frequency:byId('frequency').value,
+    preferred_time:byId('preferredTime').value,
+    email_reminders:byId('emailReminders').checked,
+    timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,
     stress_level:Number(byId('stress').value),
     initial_emotions:[...document.querySelectorAll('#emotions [aria-pressed=true]')].map(el=>el.textContent),
     feature_settings:Object.fromEntries(window.mnFeatureKeys.map(key=>[key,byId('feature-'+key).checked]))
