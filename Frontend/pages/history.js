@@ -112,7 +112,8 @@ box.id='entry-insights';
 byId('entry-body').insertAdjacentElement('afterend',box);
 }
 const suggestions=Array.isArray(entry.lexical_feedback)?entry.lexical_feedback.filter(v=>typeof v==='string'&&v):[];
-const enrichment={pending:'Not finished',complete:'Complete'}[entry.layer_enrichment_status];
+const enrichment={pending:'Not finished',failed:'Failed',skipped:'Turned off in privacy settings',complete:'Complete'}[entry.layer_enrichment_status];
+byId('entry-retry').hidden=!['pending','failed'].includes(entry.layer_enrichment_status);
 const rows=[
 ['Summary',entry.progress_summary],
 ['Grammar (AI estimate)',entry.grammar_trend],
@@ -166,11 +167,55 @@ layer_enrichment_status:'pending'
 return{analysis,layers,consent,columns,accessToken:session.access_token};
 }
 async function enrichEntry(entry,text,result){
-const enriched=await window.MindNookEntryLayers.enrich({supabaseUrl:window._env.SUPABASE_URL,accessToken:result.accessToken,text,analysis:result.analysis,temporalTrend:result.layers.temporalTrend,entryId:entry.id,consent:result.consent});
-if(!enriched)return;
+const user=window.mnRequireUser();
+if(!user)return null;
+const outcome=await window.MindNookEntryLayers.enrichAndTrack({supabaseClient:sb,userId:user.id,supabaseUrl:window._env.SUPABASE_URL,accessToken:result.accessToken,text,analysis:result.analysis,temporalTrend:result.layers.temporalTrend,entryId:entry.id,consent:result.consent});
+if(!outcome){entry.layer_enrichment_status='skipped';return null;}
+entry.layer_enrichment_status=outcome.succeeded?'complete':'failed';
+const enriched=outcome.data;
+if(!enriched)return outcome;
 if(enriched.pragmatic){entry.layer2_pragmatic=enriched.pragmatic;result.analysis.pragmatic=enriched.pragmatic;}
 if(enriched.goal?.label){entry.layer4_goal=enriched.goal;result.analysis.goalAlignment=enriched.goal;}
 if(enriched.layer5_action){entry.layer5_action=enriched.layer5_action;result.analysis.utilityScore=enriched.layer5_action;result.analysis.utilityScoreBreakdown=enriched.layer5_action.breakdown;}
+return outcome;
+}
+async function retryEnrichment(){
+const user=window.mnRequireUser();
+if(!user||!currentEntry)return;
+const entry=currentEntry;
+const button=byId('entry-retry');
+button.disabled=true;
+byId('entry-status').textContent='Retrying deeper analysis…';
+let message='Deeper analysis failed again. Please try later.';
+try{
+const consent=await window.mnGetConsent();
+if(!window.MindNookEntryLayers.canEnrich(consent)){
+message='Turn on pragmatic analysis or goal inference in the Privacy Center to retry.';
+}else{
+const accessToken=await window.mnAccessToken();
+if(!accessToken)throw new Error('no_session');
+const{error}=await sb.from('journal_entries').update({layer_enrichment_status:'pending'}).eq('id',entry.id).eq('user_id',user.id);
+if(error)throw error;
+entry.layer_enrichment_status='pending';
+const analysis=window.MindNookEntryLayers.applyConsent({
+sentiment:entry.sentiment,
+sentimentScore:entry.sentiment_score??null,
+sentimentConfidence:null,
+positiveWordCount:entry.positive_word_count||0,
+negativeWordCount:entry.negative_word_count||0
+},consent);
+const older=lastEntries.filter(e=>e.id!==entry.id&&new Date(e.created_at)<new Date(entry.created_at)).slice(0,20);
+const baseline=window.MindNookBaseline.computeSentimentBaseline([entry,...older]);
+if(consent.sentiment&&baseline)analysis.sentimentBaseline=baseline;
+const outcome=await enrichEntry(entry,entryText(entry.content),{analysis,consent,accessToken,layers:{temporalTrend:entry.layer3_temporal}});
+if(outcome?.succeeded)message='Deeper analysis complete.';
+}
+}catch(e){console.warn('Retry failed:',e);}
+button.disabled=false;
+if(currentEntry===entry){
+renderInsights(entry);
+byId('entry-status').textContent=message;
+}
 }
 async function saveEntry(){
 const user=window.mnRequireUser();
@@ -233,6 +278,7 @@ byId('entry-search').addEventListener('input',renderTimeline);
 byId('entry-edit').addEventListener('click',()=>{byId('entry-editor').value=entryText(currentEntry.content);byId('entry-status').textContent='Saving stores plain paragraphs and removes rich formatting.';setEditing(true);});
 byId('entry-save').addEventListener('click',saveEntry);
 byId('entry-delete').addEventListener('click',deleteEntry);
+byId('entry-retry').addEventListener('click',retryEnrichment);
 byId('entry-close').addEventListener('click',()=>modal.close());
 async function load(){
 if(loadStarted)return;
