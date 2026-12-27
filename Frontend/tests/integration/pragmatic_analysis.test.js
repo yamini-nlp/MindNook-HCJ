@@ -17,6 +17,7 @@ function makeSupabaseStub({ historyScores = [], preferences = null } = {}) {
     auth: {
       getUser: async () => ({ data: { user: { id: 'test-user' } }, error: null }),
     },
+    rpc: async () => ({ data: true, error: null }),
     from() {
       return {
         select() { return this; },
@@ -96,11 +97,11 @@ describe('pragmatic-analysis edge function (mocked Supabase + Groq)', () => {
     const distressBody = await distressRes.json();
 
     expect(catharsisBody.layer5_action.action).not.toBe(distressBody.layer5_action.action);
-    expect(distressBody.layer5_action.action).toBe('support');
+    expect(distressBody.layer5_action.action).toBe('intervene');
   });
 
   it('Hyperbole about a minor inconvenience downgrades an otherwise-selected intervene', async () => {
-    const { deps } = makeDeps({ groqPayload: hyperboleFixture, historyScores: [], preferences: { autonomy_preference: 0.1 } });
+    const { deps } = makeDeps({ groqPayload: hyperboleFixture, historyScores: [22, 25, 28], preferences: { autonomy_preference: 0.1 } });
     const res = await createHandler(deps)(buildRequest({
       type: 'combined',
       content: 'This is literally the worst day ever! Everything is ruined! Nothing ever goes right!',
@@ -117,6 +118,36 @@ describe('pragmatic-analysis edge function (mocked Supabase + Groq)', () => {
     expect(body.layer5_action.contextCollapseGuard.collapseDetected).toBe(true);
     expect(body.layer5_action.action).toBe('support');
     expect(body.layer5_action.action).not.toBe('intervene');
+  });
+
+  it('never picks intervene with fewer than 3 earlier entries', async () => {
+    const { deps } = makeDeps({ groqPayload: hyperboleFixture, historyScores: [22, 25], preferences: { autonomy_preference: 0 } });
+    const res = await createHandler(deps)(buildRequest({
+      type: 'combined',
+      content: 'Today was hard.',
+      sentiment: 'Negative',
+      entry_id: 'entry-short-history',
+      trend_label: 'declining',
+      trend_direction: 'down',
+    }));
+    const body = await res.json();
+
+    expect(body.layer5_action.action).not.toBe('intervene');
+  });
+
+  it('picks intervene at the default autonomy setting after sustained low entries', async () => {
+    const { deps } = makeDeps({ groqPayload: catharsisFixture, historyScores: [20, 22, 18] });
+    const res = await createHandler(deps)(buildRequest({
+      type: 'combined',
+      content: 'Another heavy day. I feel worn down and alone.',
+      sentiment: 'Negative',
+      entry_id: 'entry-sustained',
+      trend_label: 'stable',
+      trend_direction: 'neutral',
+    }));
+    const body = await res.json();
+
+    expect(body.layer5_action.action).toBe('intervene');
   });
 
   it('Toy example: aligned goal and stable trend pick validation over intervention', async () => {
