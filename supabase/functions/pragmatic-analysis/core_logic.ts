@@ -27,7 +27,15 @@ export function computeSafety(action: string, l1: L1, l3: L3, entryHistory: numb
   const recentLow = entryHistory.length >= 3 && entryHistory.slice(0, 3).every((s) => s < 35);
   const concerning = (l3.direction === "down" && l1.sentiment === "Negative") || recentLow;
   const gentleActions = ["support", "intervene"];
-  const safety = concerning ? (gentleActions.includes(action) ? 1 : -1) : (action === "intervene" ? -0.3 : 0.2);
+  const severe = recentLow && l1.sentiment === "Negative";
+  let safety: number;
+  if (severe) {
+    safety = action === "intervene" ? 1 : action === "support" ? 0.5 : -1;
+  } else if (concerning) {
+    safety = gentleActions.includes(action) ? 1 : -1;
+  } else {
+    safety = action === "intervene" ? -0.3 : 0.2;
+  }
   return +clamp(safety, -1, 1).toFixed(3);
 }
 
