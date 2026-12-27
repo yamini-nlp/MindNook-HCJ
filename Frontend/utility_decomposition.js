@@ -36,8 +36,11 @@ window.MindNookUtility = (function () {
     const recentLow = scores.length >= 3 && scores.slice(0, 3).every(s => s < 35);
     const concerning = (l3.direction === 'down' && l1.sentiment === 'Negative') || recentLow;
     const gentleActions = ['support', 'intervene'];
+    const severe = recentLow && l1.sentiment === 'Negative';
     let safety;
-    if (concerning) {
+    if (severe) {
+      safety = action === 'intervene' ? 1 : action === 'support' ? 0.5 : -1;
+    } else if (concerning) {
       safety = gentleActions.includes(action) ? 1 : -1;
     } else {
       safety = action === 'intervene' ? -0.3 : 0.2;
