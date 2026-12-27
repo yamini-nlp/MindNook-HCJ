@@ -1,12 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
-import { enforceRateLimit, fetchAllRows, withCors } from "../_shared/common.ts";
-
-function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json", ...extraHeaders },
-  });
-}
+import { enforceRateLimit, fetchAllRows, jsonResponse, withCors } from "../_shared/common.ts";
 
 Deno.serve(withCors(async (req) => {
   try {
@@ -39,7 +32,6 @@ Deno.serve(withCors(async (req) => {
       "user_consent_scopes",
       "action_feedback",
       "explanation_feedback",
-      "user_temporal_state",
       "escalation_events",
       "moderation_events",
     ];
@@ -51,12 +43,11 @@ Deno.serve(withCors(async (req) => {
       consentScopesRes,
       actionFeedbackRes,
       explanationFeedbackRes,
-      temporalStateRes,
       escalationEventsRes,
       moderationEventsRes,
     ] = await Promise.all(
       tables.map((table) => {
-        const key = table === "user_consent_scopes" || table === "user_temporal_state" ? "user_id" : "id";
+        const key = table === "user_consent_scopes" ? "user_id" : "id";
         return fetchAllRows((from, to) =>
           userClient.from(table).select("*").eq("user_id", userId).order(key, { ascending: true }).range(from, to)
         );
@@ -65,7 +56,7 @@ Deno.serve(withCors(async (req) => {
 
     const results = [
       journalEntriesRes, userGoalsRes, userPreferencesRes,
-      consentScopesRes, actionFeedbackRes, explanationFeedbackRes, temporalStateRes,
+      consentScopesRes, actionFeedbackRes, explanationFeedbackRes,
       escalationEventsRes, moderationEventsRes,
     ];
     const firstErrorIndex = results.findIndex((r) => r.error);
@@ -85,7 +76,6 @@ Deno.serve(withCors(async (req) => {
       consent_scopes: consentScopesRes.data ?? [],
       action_feedback: actionFeedbackRes.data ?? [],
       explanation_feedback: explanationFeedbackRes.data ?? [],
-      temporal_state: temporalStateRes.data ?? [],
       escalation_events: escalationEventsRes.data ?? [],
       moderation_events: moderationEventsRes.data ?? [],
     };
