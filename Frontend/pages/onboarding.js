@@ -62,14 +62,15 @@ function goTo(n){
 
 function goNext(){if(current<total)goTo(current+1);}
 function goBack(){if(current>1)goTo(current-1);}
-function toggleGoal(el){el.classList.toggle('selected');}
-function toggleChip(el){el.classList.toggle('selected');}
+function toggleGoal(el){el.setAttribute('aria-pressed',String(el.classList.toggle('selected')));}
+function toggleChip(el){el.setAttribute('aria-pressed',String(el.classList.toggle('selected')));}
 const PILL_GROUPS={freq:'[data-onclick="onboarding-5"]',time:'[data-onclick="onboarding-6"]'};
 function togglePill(el,group){
-  document.querySelectorAll(PILL_GROUPS[group]).forEach(p=>p.classList.remove('selected'));
+  document.querySelectorAll(PILL_GROUPS[group]).forEach(p=>{p.classList.remove('selected');p.setAttribute('aria-pressed','false');});
   el.classList.add('selected');
+  el.setAttribute('aria-pressed','true');
 }
-function toggleSwitch(el){el.classList.toggle('on');}
+function toggleSwitch(el){el.setAttribute('aria-checked',String(el.classList.toggle('on')));}
 function updateStress(v){document.getElementById('stressVal').textContent=v;}
 
 function selectedTexts(selector){return [...document.querySelectorAll(selector)].map(el=>el.textContent.trim());}
@@ -83,7 +84,7 @@ function renderSummary(){
   const frequency=selectedTexts(PILL_GROUPS.freq+'.selected')[0];
   const time=selectedTexts(PILL_GROUPS.time+'.selected')[0];
   const features=readFeatureSettings();
-  const featureLabels={reminders:'Show in-app journaling reminders',weekly_summary:'Show a weekly emotional summary',mood_tracking:'Track your mood over time',vocab_growth:'Follow vocabulary and writing growth',recommendations:'Offer AI recommendations'};
+  const featureLabels={reminders:'Show journaling reminders',weekly_summary:'Show a weekly emotional summary',mood_tracking:'Track your mood over time',vocab_growth:'Follow vocabulary and writing growth',recommendations:'Offer AI recommendations'};
   const lines=window.mnFeatureKeys.filter(key=>features[key]).map(key=>featureLabels[key]);
   if(!lines.length)lines.push('Keep a private journal with the extras turned off');
   document.getElementById('summaryList').replaceChildren(...lines.map(line=>window.mnEl('li','',line)));
@@ -164,6 +165,7 @@ async function enterMindNook(){
       journaling_frequency:journalingFrequency,
       feature_settings:readFeatureSettings(),
       preferred_time:preferredTime,
+      timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,
       cfp_weight:wizardValues.cfp,
       cfn_weight:wizardValues.cfn,
       w_task:wizardValues.w_task,
