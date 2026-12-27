@@ -208,6 +208,10 @@ export function createHandler(deps: EdgeFunctionDeps) {
         return disabled();
       }
 
+      const { data: allowed, error: limitError } = await supabase.rpc("consume_rate_limit");
+      if (limitError) return jsonError("Rate limiter unavailable", 503);
+      if (!allowed) return jsonError("Too many requests", 429);
+
       const goalsText = Array.isArray(goals) && goals.length > 0 ? goals.join(", ") : "general self-reflection";
       const sentScoreHint = sentiment_score != null ? ` Numeric sentiment score: ${sentiment_score}/100.` : "";
       const sections: string[] = [];
