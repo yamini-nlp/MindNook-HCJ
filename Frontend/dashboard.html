@@ -10,6 +10,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="env.js"></script>
 <script src="auth.js"></script>
+<script src="app.js"></script>
 <script src="a11y_utils.js"></script>
 <script src="hyperbole_lexicon.js"></script>
 <script src="baseline_constants.js"></script>
@@ -290,7 +291,6 @@ canvas.mini-chart{width:100%;height:100%;}
 </div>
 <script>
 const SUPABASE_URL=window._env.SUPABASE_URL;
-const SUPABASE_ANON_KEY=window._env.SUPABASE_ANON_KEY;
 const sb=window.__sb;
 let allEntries=[];
 function themeVar(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim();}
@@ -301,7 +301,6 @@ document.addEventListener('mindnook:themechange',function(){
   drawChart(data,labels);
   drawBaselineComparisonChart(allEntries,window.MindNookBaseline?window.MindNookBaseline.computeSentimentBaseline(allEntries):null);
 });
-let currentSession=null;
 
 const bgCanvas=document.getElementById('bgCanvas');
 const bgCtx=bgCanvas.getContext('2d');
@@ -427,16 +426,6 @@ function buildMonthData(entries){
   return{data,labels};
 }
 
-function computeStreak(entries){
-  if(!entries.length)return 0;
-  const days=new Set(entries.map(e=>new Date(e.created_at).toDateString()));
-  let d=new Date();
-  if(!days.has(d.toDateString()))d.setDate(d.getDate()-1);
-  let streak=0;
-  while(days.has(d.toDateString())){streak++;d.setDate(d.getDate()-1);}
-  return streak;
-}
-
 function computeConsistency(entries){
   if(!entries.length)return 0;
   const first=new Date(Math.min(...entries.map(e=>new Date(e.created_at).getTime())));
@@ -445,16 +434,6 @@ function computeConsistency(entries){
   const totalDays=Math.max(1,Math.round((today-first)/86400000)+1);
   const activeDays=new Set(entries.map(e=>new Date(e.created_at).toDateString())).size;
   return Math.min(100,Math.round((activeDays/totalDays)*100));
-}
-
-async function fetchAllEntryDates(userId){
-  const rows=[];
-  for(;;){
-    const{data,error}=await sb.from('journal_entries').select('created_at').eq('user_id',userId).order('created_at',{ascending:false}).range(rows.length,rows.length+999);
-    if(error){console.warn('Could not load entry dates:',error);return null;}
-    if(!data||!data.length)return rows;
-    rows.push(...data);
-  }
 }
 
 function renderMoodBars(entries){
@@ -470,12 +449,12 @@ function renderMoodBars(entries){
   },500);
 }
 
-function renderEntries(entries){
+function renderEntries(entries,limit=6){
   const el=document.getElementById('entryCards');
   if(!entries.length){el.innerHTML='<div class="entry-card" style="padding:32px;text-align:center;"><div class="sc-loading">No entries match.</div></div>';return;}
-  el.replaceChildren(...entries.slice(0,6).map(e=>{
+  el.replaceChildren(...entries.slice(0,limit).map(e=>{
     const date=new Date(e.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'});
-    const rawContent=new DOMParser().parseFromString(String(e.content||''),'text/html').body.textContent||'';
+    const rawContent=plainText(e.content);
     const preview=rawContent.slice(0,200)+(rawContent.length>200?'…':'');
     const card=window.mnEl('div','entry-card');
     const meta=window.mnEl('div','ec-meta');
@@ -489,15 +468,54 @@ function renderEntries(entries){
   }));
 }
 
-function setFilter(el,filter){
-  document.querySelectorAll('.filter-pill').forEach(p=>p.classList.remove('active'));el.classList.add('active');
-  renderEntries(filter==='all'?allEntries:allEntries.filter(e=>e.sentiment&&e.sentiment.toLowerCase().includes(filter)));
+let activeFilter='all';
+let searchPool=null;
+let viewRequest=0;
+
+function plainText(html){
+  const spaced=String(html||'').replace(/<\/(p|div|li|h[1-6])>|<br\s*\/?>/gi,' $&');
+  return new DOMParser().parseFromString(spaced,'text/html').body.textContent||'';
 }
 
-document.getElementById('searchInput').addEventListener('input',function(){
-  const q=this.value.toLowerCase();
-  renderEntries(q?allEntries.filter(e=>(e.content||'').toLowerCase().includes(q)):allEntries);
-});
+async function fetchSearchPool(){
+  const user=window.mnRequireUser();
+  if(!user)return allEntries;
+  const rows=[];
+  for(;;){
+    const{data,error}=await sb.from('journal_entries').select('id,content,sentiment,created_at,word_count,sentence_count,mistake_count').eq('user_id',user.id).order('created_at',{ascending:false}).range(rows.length,rows.length+999);
+    if(error)throw error;
+    if(!data||!data.length)return rows;
+    rows.push(...data);
+  }
+}
+
+async function loadSearchPool(){
+  if(!searchPool)searchPool=fetchSearchPool();
+  try{
+    return await searchPool;
+  }catch(e){
+    console.warn('Could not load all entries for search:',e);
+    searchPool=null;
+    return allEntries;
+  }
+}
+
+async function updateEntryView(){
+  const request=++viewRequest;
+  const q=document.getElementById('searchInput').value.trim().toLowerCase();
+  const pool=q?await loadSearchPool():allEntries;
+  if(request!==viewRequest)return;
+  const filtered=pool.filter(e=>(activeFilter==='all'||(e.sentiment||'').toLowerCase().includes(activeFilter))&&(!q||plainText(e.content).toLowerCase().includes(q)));
+  renderEntries(filtered,q?30:6);
+}
+
+function setFilter(el,filter){
+  document.querySelectorAll('.filter-pill').forEach(p=>p.classList.remove('active'));el.classList.add('active');
+  activeFilter=filter;
+  updateEntryView();
+}
+
+document.getElementById('searchInput').addEventListener('input',updateEntryView);
 
 function switchTab(el,tab){
   document.querySelectorAll('.ttab').forEach(t=>t.classList.remove('active'));el.classList.add('active');
@@ -515,11 +533,11 @@ async function fetchAIInsights(entries){
     return;
   }
   try{
-    const session=currentSession;
-    const authHeader=session?`Bearer ${session.access_token}`:`Bearer ${SUPABASE_ANON_KEY}`;
+    const token=await window.mnAccessToken();
+    if(!token)throw new Error('no_session');
     const res=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
       method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':authHeader},
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},
       body:JSON.stringify({mode:'insights'})
     });
     if(!res.ok)throw new Error('insights_failed');
@@ -576,7 +594,6 @@ function capitalize(s){return s?s.charAt(0).toUpperCase()+s.slice(1):'';}
 async function initDashboard(){
   const user=window.mnRequireUser();
   if(!user)return;
-  currentSession=window.__session;
   const name=user.user_metadata?.full_name||user.email?.split('@')[0]||'there';
   document.getElementById('navAvatar').textContent=name.charAt(0).toUpperCase();
   document.getElementById('heroGreeting').replaceChildren(`Good ${getTimeOfDay()}, `,window.mnEl('em','',`${capitalize(name)}.`));
@@ -593,7 +610,7 @@ async function initDashboard(){
   if(allEntries.length){
     const{count}=await sb.from('journal_entries').select('id',{count:'exact',head:true}).eq('user_id',user.id);
     if(typeof count==='number')trueTotal=count;
-    entryDates=await fetchAllEntryDates(user.id)||allEntries;
+    entryDates=await window.MindNookHistory.getEntryDates(user.id)||allEntries;
   }
   const total=allEntries.length;
   if(total===0){
@@ -609,7 +626,7 @@ async function initDashboard(){
   }
   document.getElementById('emptyState').style.display='none';
   document.getElementById('analyticsSection').style.display='block';
-  const streak=computeStreak(entryDates);
+  const streak=window.MindNookHistory.computeStreak(entryDates);
   const consistency=computeConsistency(entryDates);
   const avgWords=Math.round(allEntries.reduce((a,e)=>a+(e.word_count||0),0)/total);
   const avgMistakes=(allEntries.reduce((a,e)=>a+(e.mistake_count||0),0)/total).toFixed(1);
@@ -674,7 +691,15 @@ async function initDashboard(){
     const populationDelta=window.MindNookBaseline?window.MindNookBaseline.computePopulationDelta(latestScore):{delta:0,zScore:0,populationMean:50};
     injectBaselineComparisonStrip(latestScore,sentimentBaseline,personalDelta,populationDelta);
   }
-  fetchAIInsights(allEntries);
+  const features=await window.mnGetFeatures();
+  if(!features.weekly_summary)window.mnMarkFeatureOff(document.getElementById('weeklySummary').parentElement,'Weekly emotional summaries');
+  if(!features.mood_tracking)window.mnMarkFeatureOff(document.getElementById('moodChart').closest('.panel'),'Longitudinal mood tracking');
+  if(features.recommendations){
+    fetchAIInsights(allEntries);
+  }else{
+    window.mnMarkFeatureOff(document.getElementById('insightList').closest('.panel'),'Reflect AI recommendations');
+    window.mnMarkFeatureOff(document.getElementById('aiCards'),'Reflect AI recommendations');
+  }
 }
 if(window.__authReady){initDashboard();}
 window.addEventListener('auth-ready',initDashboard);
