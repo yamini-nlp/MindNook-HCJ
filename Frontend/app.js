@@ -70,5 +70,36 @@ window.MindNookHistory = (function () {
     }
   }
 
-  return { getHistory: getHistory, buildEntryMetadata: buildEntryMetadata };
+  function computeStreak(entries) {
+    if (!entries || !entries.length) return 0;
+    var days = new Set(entries.map(function (e) { return new Date(e.created_at).toDateString(); }));
+    var day = new Date();
+    if (!days.has(day.toDateString())) day.setDate(day.getDate() - 1);
+    var streak = 0;
+    while (days.has(day.toDateString())) {
+      streak++;
+      day.setDate(day.getDate() - 1);
+    }
+    return streak;
+  }
+
+  async function getEntryDates(userId) {
+    var rows = [];
+    for (;;) {
+      var res = await window.__sb
+        .from('journal_entries')
+        .select('created_at')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .range(rows.length, rows.length + 999);
+      if (res.error) {
+        console.warn('Could not load entry dates:', res.error);
+        return null;
+      }
+      if (!res.data || !res.data.length) return rows;
+      rows = rows.concat(res.data);
+    }
+  }
+
+  return { getHistory: getHistory, buildEntryMetadata: buildEntryMetadata, computeStreak: computeStreak, getEntryDates: getEntryDates };
 })();
