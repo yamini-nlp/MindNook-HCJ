@@ -1,4 +1,4 @@
-document.querySelectorAll('[data-onclick="privacy_center-1"]').forEach(el => el.addEventListener('click', function () { exportData(); }));
+document.querySelectorAll('[data-onclick="privacy_center-1"]').forEach(el => el.addEventListener('click', function () { exportData('pdf'); }));
 document.querySelectorAll('[data-onclick="privacy_center-2"]').forEach(el => el.addEventListener('click', function () { openDeleteConfirm(); }));
 document.querySelectorAll('[data-onclick="privacy_center-3"]').forEach(el => el.addEventListener('click', function () { confirmDelete(); }));
 document.querySelectorAll('[data-onclick="privacy_center-4"]').forEach(el => el.addEventListener('click', function () { closeDeleteConfirm(); }));
@@ -187,10 +187,6 @@ function pdfText(html){
   return text.trim()||'\u2014';
 }
 
-function pdfVector(values){
-  return Array.isArray(values)&&values.length?values.map(v=>Number(v).toFixed(3)).join(', '):'\u2014';
-}
-
 function buildDataPdf(data,session){
   const{jsPDF}=window.jspdf;
   const doc=new jsPDF({unit:'pt',format:'a4'});
@@ -367,22 +363,6 @@ function buildDataPdf(data,session){
     }
   }
 
-  const temporal=data.temporal_state||[];
-  if(temporal.length){
-    y=ensureRoom(y,80);
-    y=sectionTitle('Temporal Trend State',y);
-    doc.autoTable({
-      startY:y,
-      margin:{left:margin,right:margin},
-      theme:'grid',
-      styles:{fontSize:8.5},
-      headStyles:{fillColor:inkDark,textColor:[236,230,220]},
-      columnStyles:{0:{cellWidth:80},1:{cellWidth:55}},
-      head:[['Updated','Last entry ID','Hidden state','Cell state']],
-      body:temporal.map(t=>[pdfDate(t.updated_at),pdfPad(t.last_entry_id),pdfVector(t.hidden_state),pdfVector(t.cell_state)]),
-    });
-  }
-
   const safetyTables=[
     ['Safety Escalations',data.escalation_events||[],['Type','Confidence','Acknowledged','Recorded'],e=>[pdfTitleCase(e.type),pdfPct(e.confidence),e.acknowledged?'Yes':'No',pdfDate(e.created_at)]],
     ['Moderation Records',data.moderation_events||[],['Category','Confidence','Action','Recorded'],e=>[pdfPad(e.category),pdfPct(e.confidence),pdfPad(e.action_taken),pdfDate(e.created_at)]],
@@ -413,40 +393,111 @@ function buildDataPdf(data,session){
   return doc;
 }
 
-async function exportData(){
-  const btn=document.getElementById('exportBtn');
+async function fetchExport(){
+  if(!session){throw new Error('You need to be signed in to export your data.');}
+  const accessToken=await window.mnAccessToken();
+  if(!accessToken){throw new Error('Your session has expired. Please sign in again.');}
+  const res=await fetch(`${SUPABASE_URL}/functions/v1/privacy-export`,{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':`Bearer ${accessToken}`},
+  });
+  let data=null;
+  try{
+    data=await res.json();
+  }catch(parseErr){
+    throw new Error(`Export failed (${res.status}) — the server did not return a valid response.`);
+  }
+  if(!res.ok){
+    throw new Error(data?.error||data?.message||`Export failed (${res.status}) — please try again.`);
+  }
+  if(!data||typeof data!=='object'){
+    throw new Error('Export failed — the server returned an empty response.');
+  }
+  return data;
+}
+
+function saveJson(data){
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=`mindnook-export-${session.user.id}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function hasNonLatinText(data){
+  return /[^\u0000-\u024F\u2000-\u206F\u20AC]/.test(JSON.stringify([data.journal_entries,data.user_goals,data.explanation_feedback]));
+}
+
+async function exportData(format){
+  const buttons=[document.getElementById('exportBtn'),document.getElementById('exportJsonBtn')];
   const statusEl=document.getElementById('exportStatus');
-  btn.disabled=true;
+  buttons.forEach(btn=>{btn.disabled=true;});
   setStatus(statusEl,'Preparing your export…');
   try{
-    if(!session||!session.access_token){throw new Error('You need to be signed in to export your data.');}
-    if(!window.jspdf||!window.jspdf.jsPDF){throw new Error('PDF generator failed to load — check your connection and try again.');}
-    const res=await fetch(`${SUPABASE_URL}/functions/v1/privacy-export`,{
-      method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
-    });
-    let data=null;
-    try{
-      data=await res.json();
-    }catch(parseErr){
-      throw new Error(`Export failed (${res.status}) — the server did not return a valid response.`);
+    if(format!=='json'&&(!window.jspdf||!window.jspdf.jsPDF)){throw new Error('PDF generator failed to load — check your connection and try again.');}
+    const data=await fetchExport();
+    const count=data.journal_entries?.length||0;
+    let note='';
+    if(format==='json'){
+      saveJson(data);
+    }else{
+      buildDataPdf(data,session).save(`mindnook-export-${session.user.id}.pdf`);
+      if(hasNonLatinText(data))note=' Some characters may not display in the PDF. Download the JSON for an exact copy.';
     }
-    if(!res.ok){
-      throw new Error(data?.error||data?.message||`Export failed (${res.status}) — please try again.`);
-    }
-    if(!data||typeof data!=='object'){
-      throw new Error('Export failed — the server returned an empty response.');
-    }
-    const doc=buildDataPdf(data,session);
-    doc.save(`mindnook-export-${session.user.id}.pdf`);
-    setStatus(statusEl,`Export complete — ${data.journal_entries?.length||0} entries included.`,'success');
+    setStatus(statusEl,`Export complete — ${count} entries included.${note}`,'success');
   }catch(e){
     console.error('Export failed:',e);
     setStatus(statusEl,e.message||'Export failed — please try again.','error');
   }finally{
+    buttons.forEach(btn=>{btn.disabled=false;});
+  }
+}
+
+function openAccountConfirm(){
+  document.getElementById('accountConfirm').classList.add('open');
+}
+function closeAccountConfirm(){
+  document.getElementById('accountConfirm').classList.remove('open');
+  document.getElementById('accountPhrase').value='';
+  setStatus(document.getElementById('accountStatus'),'');
+}
+
+async function deleteAccount(){
+  const phrase=document.getElementById('accountPhrase').value.trim();
+  const statusEl=document.getElementById('accountStatus');
+  const btn=document.getElementById('accountConfirmBtn');
+  if(phrase!=='DELETE MY ACCOUNT'){
+    setStatus(statusEl,'Please type the phrase exactly as shown.','error');
+    return;
+  }
+  btn.disabled=true;
+  setStatus(statusEl,'Deleting your account…');
+  try{
+    const accessToken=await window.mnAccessToken();
+    if(!accessToken)throw new Error('Your session has expired. Please sign in again.');
+    const res=await fetch(`${SUPABASE_URL}/functions/v1/delete-account`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${accessToken}`},
+      body:JSON.stringify({confirmationPhrase:phrase})
+    });
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.message||data.error||'delete_failed');
+    try{mnStore.clearUser();}catch(e){}
+    await sb.auth.signOut({scope:'local'});
+    window.location.href='login.html';
+  }catch(e){
+    setStatus(statusEl,e.message||'Deletion failed — please try again.','error');
     btn.disabled=false;
   }
 }
+
+document.getElementById('exportJsonBtn').addEventListener('click',()=>exportData('json'));
+document.getElementById('accountOpenBtn').addEventListener('click',openAccountConfirm);
+document.getElementById('accountCancelBtn').addEventListener('click',closeAccountConfirm);
+document.getElementById('accountConfirmBtn').addEventListener('click',deleteAccount);
 
 function openDeleteConfirm(){
   document.getElementById('deleteConfirm').classList.add('open');
