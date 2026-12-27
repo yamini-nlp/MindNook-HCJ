@@ -203,6 +203,45 @@
     return res.data.session ? res.data.session.user.id : null;
   }
 
+  window.mnAccessToken = async function () {
+    try {
+      var res = await sb.auth.getSession();
+      return res.data.session ? res.data.session.access_token : null;
+    } catch (e) {
+      return null;
+    }
+  };
+
+  window.mnFeatureKeys = ['reminders', 'weekly_summary', 'mood_tracking', 'vocab_growth', 'recommendations'];
+
+  window.mnGetFeatures = async function () {
+    var stored = {};
+    try {
+      var userId = await currentUserId();
+      if (userId) {
+        var res = await sb.from('user_preferences').select('*').eq('user_id', userId).maybeSingle();
+        if (res.data && res.data.feature_settings) stored = res.data.feature_settings;
+      }
+    } catch (e) {
+      console.warn('Could not load feature settings:', e);
+    }
+    var features = {};
+    window.mnFeatureKeys.forEach(function (key) { features[key] = stored[key] !== false; });
+    return features;
+  };
+
+  window.mnMarkFeatureOff = function (container, label) {
+    if (!container || container.querySelector('.mn-feature-off')) return;
+    Array.prototype.forEach.call(container.children, function (child) { child.style.display = 'none'; });
+    var note = window.mnEl('div', 'mn-feature-off', label + ' is turned off. ');
+    note.style.cssText = 'padding:18px 22px;font-size:0.8rem;line-height:1.7;color:var(--text2);';
+    var link = window.mnEl('a', '', 'Turn it on');
+    link.href = 'settings.html';
+    link.style.color = 'var(--gold2)';
+    note.appendChild(link);
+    container.appendChild(note);
+  };
+
   window.mnGetConsent = async function () {
     var keys = ['sentiment', 'pragmatic', 'temporal', 'goal_inference', 'ai_full_history'];
     var scopes = {};
