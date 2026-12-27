@@ -31,10 +31,11 @@ window.MindNookReflectionNudge = (function () {
     if (!containerEl) return;
     const { data, error } = await supabaseClient
       .from('user_preferences')
-      .select('journaling_frequency,preferred_time')
+      .select('*')
       .eq('user_id', userId)
       .maybeSingle();
     if (error || !data) return;
+    if (data.feature_settings && data.feature_settings.reminders === false) return;
     const message = buildMessage(data, lastEntryAt, new Date());
     if (!message) return;
     const card = window.mnEl('div');
