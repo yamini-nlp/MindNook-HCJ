@@ -12,10 +12,12 @@
     {href:'analysis.html',label:'Analysis',icon:'activity'},
     {href:'research_insights.html',label:'Research',icon:'flask'},
     {href:'nook-ai.html',label:'Nook AI',icon:'spark'},
+    {href:'settings.html',label:'Profile & Goals',icon:'sliders'},
     {href:'privacy_center.html',label:'Privacy',icon:'shield'}
   ];
 
   var ICONS={
+    sliders:'<path d="M4 6h10"/><path d="M18 6h2"/><path d="M4 12h2"/><path d="M10 12h10"/><path d="M4 18h12"/><path d="M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
     home:'<path d="M4 11.2 12 4l8 7.2"/><path d="M6 9.6V19a1 1 0 0 0 1 1h4v-6h2v6h4a1 1 0 0 0 1-1V9.6"/>',
     feather:'<path d="M20.24 3.76a6 6 0 0 0-8.49 0L4.5 11a8 8 0 0 0-2 8.5 8 8 0 0 0 8.5-2l7.24-7.25a6 6 0 0 0 2-6.5Z"/><path d="M11 16 4 9"/><path d="M8.5 13.5 3 19"/>',
     pulse:'<path d="M3 12h4l2 8 4-16 2 8h6"/>',
