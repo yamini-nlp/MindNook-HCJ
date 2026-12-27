@@ -298,16 +298,6 @@ window.MindNookCalibrationWizard = (function () {
 
     return {
       getValues: currentValues,
-      setValues(next) {
-        if (!next) return;
-        if (next.cfp != null) { cfp = clamp(next.cfp, 0.1, 0.9); cfpSlider.value = String(cfp); cfpVal.textContent = cfp.toFixed(2); }
-        if (next.cfn != null) { cfn = clamp(next.cfn, 0.1, 0.9); cfnSlider.value = String(cfn); cfnVal.textContent = cfn.toFixed(2); }
-        weights = { ...weights, ...pickWeights(next) };
-        emitChange();
-      },
-      destroy() {
-        wrap.remove();
-      },
     };
   }
 
