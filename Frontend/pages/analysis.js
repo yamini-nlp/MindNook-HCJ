@@ -411,7 +411,7 @@ function renderAll(){
 
 async function updateTrendCard(){
     if(window.MindNookBaseline&&currentUser&&entries.length>=3){
-        const trend=await window.MindNookBaseline.classifyTemporalTrend([...entries].reverse(),{supabaseUrl:SUPABASE_URL,accessToken:window.__session?.access_token,userId:currentUser.id,mode:'read'});
+        const trend=await window.MindNookBaseline.classifyTemporalTrend([...entries].reverse());
         injectTrendCard(trend,currentUser.id);
         if(moodTrackingOff)window.mnMarkFeatureOff(document.getElementById('trendCard'),'Longitudinal mood tracking');
     }else{
