@@ -125,6 +125,11 @@ h1 em{font-style:italic;color:var(--gold2);font-weight:400;}
 .mn-theme-icon-sun{display:none;}
 [data-theme="light"] .mn-theme-icon-moon{display:none;}
 [data-theme="light"] .mn-theme-icon-sun{display:block;}
+.goal-card{display:block;width:100%;text-align:left;font:inherit;color:inherit;}
+.gc-icon,.gc-title,.gc-desc{display:block;}
+.toggle-switch{padding:0;}
+.toggle-knob{display:block;}
+.goal-card:focus-visible,.chip:focus-visible,.pill-select:focus-visible,.toggle-switch:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
 </style>
 </head>
 <body>
@@ -158,12 +163,12 @@ h1 em{font-style:italic;color:var(--gold2);font-weight:400;}
       <h1>What brings you to <em>reflective writing?</em></h1>
       <p class="sub">Select the goals that matter most to you.</p>
       <div class="goals-grid">
-        <div class="goal-card" data-onclick="onboarding-2"><div class="gc-icon">◎</div><div class="gc-title">Understand my emotions</div><div class="gc-desc">Develop deeper self-awareness through writing</div></div>
-        <div class="goal-card" data-onclick="onboarding-2"><div class="gc-icon">⌇</div><div class="gc-title">Track stress patterns</div><div class="gc-desc">Identify burnout and tension signals early</div></div>
-        <div class="goal-card" data-onclick="onboarding-2"><div class="gc-icon">◈</div><div class="gc-title">Improve writing clarity</div><div class="gc-desc">Grow vocabulary and expressive range</div></div>
-        <div class="goal-card" data-onclick="onboarding-2"><div class="gc-icon">⊡</div><div class="gc-title">Build a daily habit</div><div class="gc-desc">Cultivate consistent journaling practice</div></div>
-        <div class="goal-card" data-onclick="onboarding-2"><div class="gc-icon">⊕</div><div class="gc-title">Organise my thoughts</div><div class="gc-desc">Transform mental clutter into clarity</div></div>
-        <div class="goal-card" data-onclick="onboarding-2"><div class="gc-icon">◐</div><div class="gc-title">Measure growth</div><div class="gc-desc">Track personal evolution over time</div></div>
+        <button type="button" class="goal-card" data-onclick="onboarding-2" aria-pressed="false"><span class="gc-icon" aria-hidden="true">◎</span><span class="gc-title">Understand my emotions</span><span class="gc-desc">Develop deeper self-awareness through writing</span></button>
+        <button type="button" class="goal-card" data-onclick="onboarding-2" aria-pressed="false"><span class="gc-icon" aria-hidden="true">⌇</span><span class="gc-title">Track stress patterns</span><span class="gc-desc">Identify burnout and tension signals early</span></button>
+        <button type="button" class="goal-card" data-onclick="onboarding-2" aria-pressed="false"><span class="gc-icon" aria-hidden="true">◈</span><span class="gc-title">Improve writing clarity</span><span class="gc-desc">Grow vocabulary and expressive range</span></button>
+        <button type="button" class="goal-card" data-onclick="onboarding-2" aria-pressed="false"><span class="gc-icon" aria-hidden="true">⊡</span><span class="gc-title">Build a daily habit</span><span class="gc-desc">Cultivate consistent journaling practice</span></button>
+        <button type="button" class="goal-card" data-onclick="onboarding-2" aria-pressed="false"><span class="gc-icon" aria-hidden="true">⊕</span><span class="gc-title">Organise my thoughts</span><span class="gc-desc">Transform mental clutter into clarity</span></button>
+        <button type="button" class="goal-card" data-onclick="onboarding-2" aria-pressed="false"><span class="gc-icon" aria-hidden="true">◐</span><span class="gc-title">Measure growth</span><span class="gc-desc">Track personal evolution over time</span></button>
       </div>
     </div>
     <div class="step" id="step3">
@@ -171,14 +176,14 @@ h1 em{font-style:italic;color:var(--gold2);font-weight:400;}
       <h1>How have you been <em>feeling recently?</em></h1>
       <p class="sub">Choose what resonates. There are no wrong answers.</p>
       <div class="emotion-chips">
-        <div class="chip" data-onclick="onboarding-3">Calm</div>
-        <div class="chip" data-onclick="onboarding-3">Hopeful</div>
-        <div class="chip" data-onclick="onboarding-3">Anxious</div>
-        <div class="chip" data-onclick="onboarding-3">Overwhelmed</div>
-        <div class="chip" data-onclick="onboarding-3">Burned Out</div>
-        <div class="chip" data-onclick="onboarding-3">Motivated</div>
-        <div class="chip" data-onclick="onboarding-3">Disconnected</div>
-        <div class="chip" data-onclick="onboarding-3">Neutral</div>
+        <button type="button" class="chip" data-onclick="onboarding-3" aria-pressed="false">Calm</button>
+        <button type="button" class="chip" data-onclick="onboarding-3" aria-pressed="false">Hopeful</button>
+        <button type="button" class="chip" data-onclick="onboarding-3" aria-pressed="false">Anxious</button>
+        <button type="button" class="chip" data-onclick="onboarding-3" aria-pressed="false">Overwhelmed</button>
+        <button type="button" class="chip" data-onclick="onboarding-3" aria-pressed="false">Burned Out</button>
+        <button type="button" class="chip" data-onclick="onboarding-3" aria-pressed="false">Motivated</button>
+        <button type="button" class="chip" data-onclick="onboarding-3" aria-pressed="false">Disconnected</button>
+        <button type="button" class="chip" data-onclick="onboarding-3" aria-pressed="false">Neutral</button>
       </div>
       <div class="slider-section">
         <div class="slider-label">Current Stress Level</div>
@@ -209,17 +214,17 @@ h1 em{font-style:italic;color:var(--gold2);font-weight:400;}
       <h1>How often would you like <em>to reflect?</em></h1>
       <p class="sub">We'll shape your experience around your natural rhythm.</p>
       <div class="freq-pills">
-        <div class="pill-select" data-onclick="onboarding-5">Daily</div>
-        <div class="pill-select" data-onclick="onboarding-5">Several times a week</div>
-        <div class="pill-select" data-onclick="onboarding-5">Weekly</div>
-        <div class="pill-select" data-onclick="onboarding-5">Only when needed</div>
+        <button type="button" class="pill-select" data-onclick="onboarding-5" aria-pressed="false">Daily</button>
+        <button type="button" class="pill-select" data-onclick="onboarding-5" aria-pressed="false">Several times a week</button>
+        <button type="button" class="pill-select" data-onclick="onboarding-5" aria-pressed="false">Weekly</button>
+        <button type="button" class="pill-select" data-onclick="onboarding-5" aria-pressed="false">Only when needed</button>
       </div>
       <div class="section-sub">When do you usually reflect?</div>
       <div class="freq-pills">
-        <div class="pill-select" data-onclick="onboarding-6">Morning</div>
-        <div class="pill-select" data-onclick="onboarding-6">Afternoon</div>
-        <div class="pill-select" data-onclick="onboarding-6">Night</div>
-        <div class="pill-select" data-onclick="onboarding-6">Late Night</div>
+        <button type="button" class="pill-select" data-onclick="onboarding-6" aria-pressed="false">Morning</button>
+        <button type="button" class="pill-select" data-onclick="onboarding-6" aria-pressed="false">Afternoon</button>
+        <button type="button" class="pill-select" data-onclick="onboarding-6" aria-pressed="false">Night</button>
+        <button type="button" class="pill-select" data-onclick="onboarding-6" aria-pressed="false">Late Night</button>
       </div>
     </div>
     <div class="step" id="step5">
@@ -227,11 +232,11 @@ h1 em{font-style:italic;color:var(--gold2);font-weight:400;}
       <h1>Customise your <em>experience.</em></h1>
       <p class="sub">Shape how MindNook works for you.</p>
       <div class="toggle-list">
-        <div class="toggle-row"><span class="toggle-label">Journaling reminders</span><div class="toggle-switch on" id="feature-reminders" data-onclick="onboarding-7"><div class="toggle-knob"></div></div></div>
-        <div class="toggle-row"><span class="toggle-label">Weekly emotional summaries</span><div class="toggle-switch on" id="feature-weekly_summary" data-onclick="onboarding-7"><div class="toggle-knob"></div></div></div>
-        <div class="toggle-row"><span class="toggle-label">Longitudinal mood tracking</span><div class="toggle-switch on" id="feature-mood_tracking" data-onclick="onboarding-7"><div class="toggle-knob"></div></div></div>
-        <div class="toggle-row"><span class="toggle-label">Vocabulary &amp; writing growth</span><div class="toggle-switch on" id="feature-vocab_growth" data-onclick="onboarding-7"><div class="toggle-knob"></div></div></div>
-        <div class="toggle-row"><span class="toggle-label">Reflect AI recommendations</span><div class="toggle-switch on" id="feature-recommendations" data-onclick="onboarding-7"><div class="toggle-knob"></div></div></div>
+        <div class="toggle-row"><span class="toggle-label" id="label-feature-reminders">Journaling reminders</span><button type="button" class="toggle-switch on" id="feature-reminders" data-onclick="onboarding-7" role="switch" aria-checked="true" aria-labelledby="label-feature-reminders"><span class="toggle-knob"></span></button></div>
+        <div class="toggle-row"><span class="toggle-label" id="label-feature-weekly_summary">Weekly emotional summaries</span><button type="button" class="toggle-switch on" id="feature-weekly_summary" data-onclick="onboarding-7" role="switch" aria-checked="true" aria-labelledby="label-feature-weekly_summary"><span class="toggle-knob"></span></button></div>
+        <div class="toggle-row"><span class="toggle-label" id="label-feature-mood_tracking">Longitudinal mood tracking</span><button type="button" class="toggle-switch on" id="feature-mood_tracking" data-onclick="onboarding-7" role="switch" aria-checked="true" aria-labelledby="label-feature-mood_tracking"><span class="toggle-knob"></span></button></div>
+        <div class="toggle-row"><span class="toggle-label" id="label-feature-vocab_growth">Vocabulary &amp; writing growth</span><button type="button" class="toggle-switch on" id="feature-vocab_growth" data-onclick="onboarding-7" role="switch" aria-checked="true" aria-labelledby="label-feature-vocab_growth"><span class="toggle-knob"></span></button></div>
+        <div class="toggle-row"><span class="toggle-label" id="label-feature-recommendations">Reflect AI recommendations</span><button type="button" class="toggle-switch on" id="feature-recommendations" data-onclick="onboarding-7" role="switch" aria-checked="true" aria-labelledby="label-feature-recommendations"><span class="toggle-knob"></span></button></div>
       </div>
       <div class="intervention-section">
         <div class="slider-label">AI Insight Sensitivity</div>
@@ -244,11 +249,11 @@ h1 em{font-style:italic;color:var(--gold2);font-weight:400;}
       <h1>Choose what MindNook <em>can infer.</em></h1>
       <p class="sub">Each of these can be turned off at any time from Privacy settings. Turning one off means MindNook fully stops computing that analysis — it won't just be hidden.</p>
       <div class="toggle-list">
-        <div class="toggle-row"><span class="toggle-label">Sentiment analysis</span><div class="toggle-switch on" id="consent-sentiment" data-onclick="onboarding-7"><div class="toggle-knob"></div></div></div>
-        <div class="toggle-row"><span class="toggle-label">Pragmatic analysis (communication style)</span><div class="toggle-switch on" id="consent-pragmatic" data-onclick="onboarding-7"><div class="toggle-knob"></div></div></div>
-        <div class="toggle-row"><span class="toggle-label">Temporal trend tracking</span><div class="toggle-switch on" id="consent-temporal" data-onclick="onboarding-7"><div class="toggle-knob"></div></div></div>
-        <div class="toggle-row"><span class="toggle-label">Goal inference</span><div class="toggle-switch on" id="consent-goal_inference" data-onclick="onboarding-7"><div class="toggle-knob"></div></div></div>
-        <div class="toggle-row"><span class="toggle-label">Nook AI chat may reference full journal history</span><div class="toggle-switch on" id="consent-ai_full_history" data-onclick="onboarding-7"><div class="toggle-knob"></div></div></div>
+        <div class="toggle-row"><span class="toggle-label" id="label-consent-sentiment">Sentiment analysis</span><button type="button" class="toggle-switch on" id="consent-sentiment" data-onclick="onboarding-7" role="switch" aria-checked="true" aria-labelledby="label-consent-sentiment"><span class="toggle-knob"></span></button></div>
+        <div class="toggle-row"><span class="toggle-label" id="label-consent-pragmatic">Pragmatic analysis (communication style)</span><button type="button" class="toggle-switch on" id="consent-pragmatic" data-onclick="onboarding-7" role="switch" aria-checked="true" aria-labelledby="label-consent-pragmatic"><span class="toggle-knob"></span></button></div>
+        <div class="toggle-row"><span class="toggle-label" id="label-consent-temporal">Temporal trend tracking</span><button type="button" class="toggle-switch on" id="consent-temporal" data-onclick="onboarding-7" role="switch" aria-checked="true" aria-labelledby="label-consent-temporal"><span class="toggle-knob"></span></button></div>
+        <div class="toggle-row"><span class="toggle-label" id="label-consent-goal_inference">Goal inference</span><button type="button" class="toggle-switch on" id="consent-goal_inference" data-onclick="onboarding-7" role="switch" aria-checked="true" aria-labelledby="label-consent-goal_inference"><span class="toggle-knob"></span></button></div>
+        <div class="toggle-row"><span class="toggle-label" id="label-consent-ai_full_history">Nook AI chat may reference full journal history</span><button type="button" class="toggle-switch on" id="consent-ai_full_history" data-onclick="onboarding-7" role="switch" aria-checked="true" aria-labelledby="label-consent-ai_full_history"><span class="toggle-knob"></span></button></div>
       </div>
       <div class="privacy-note">All scopes default to on and are fully reversible any time in Privacy settings, including exporting or deleting your data.</div>
     </div>
