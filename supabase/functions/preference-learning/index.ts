@@ -43,7 +43,7 @@ function chosenCalibration(row: any) {
 }
 
 const OVER_INTERVENTION_ACTIONS = new Set(["intervene", "support"]);
-const UNDER_INTERVENTION_ACTIONS = new Set(["affirm", "reflect"]);
+const UNDER_INTERVENTION_ACTIONS = new Set(["affirm", "encourage", "reflect"]);
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
