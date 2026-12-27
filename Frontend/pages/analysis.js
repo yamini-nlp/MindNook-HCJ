@@ -29,6 +29,8 @@ document.addEventListener('mindnook:themechange',function(){
   if(document.getElementById('growth-radar-wrap')&&document.getElementById('growth-radar-wrap').style.display!=='none')buildRadarChart(entries);
 });
 
+const rated=list=>list.filter(e=>window.MindNookBaseline.hasMood(e));
+
 function sentimentScore(e){
     return window.MindNookBaseline.computeNumericSentimentScore(e);
 }
@@ -177,6 +179,7 @@ function renderEmotionTags(data){
 function buildMoodLineChart(data){
     const ctx=document.getElementById('moodLineChart').getContext('2d');
     if(moodLineChartInst)moodLineChartInst.destroy();
+    data=rated(data);
     const labels=data.map(e=>new Date(e.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}));
     const scores=data.map(e=>sentimentScore(e));
     moodLineChartInst=new Chart(ctx,{type:'line',data:{labels,datasets:[{label:'Mood Score',data:scores,borderColor:'#5bc4a8',backgroundColor:'rgba(91,196,168,0.08)',borderWidth:2,pointBackgroundColor:'#5bc4a8',pointRadius:4,pointHoverRadius:6,tension:0.4,fill:true},{label:'Moving Avg',data:scores.map((_,i,a)=>Math.round(a.slice(Math.max(0,i-2),i+1).reduce((s,v)=>s+v,0)/Math.min(i+1,3))),borderColor:'rgba(217,197,178,0.5)',borderWidth:1.5,pointRadius:0,tension:0.4,fill:false,borderDash:[4,4]}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:themeVar('--chart-tooltip-bg'),titleColor:themeVar('--chart-tooltip-title'),bodyColor:themeVar('--chart-tooltip-body'),borderColor:themeVar('--chart-tooltip-border'),borderWidth:1,padding:10}},scales:{x:{grid:{color:themeVar('--chart-grid')},ticks:{color:themeVar('--chart-tick'),font:{size:11}}},y:{min:0,max:100,grid:{color:themeVar('--chart-grid')},ticks:{color:themeVar('--chart-tick'),font:{size:11}}}}}});
@@ -191,7 +194,7 @@ function buildMoodBarChart(data){
     const now=Date.now();
     const weeks=Array.from({length:count},(_,i)=>new Date(now-(count-i)*bucketMs+(days===1?bucketMs:0)).toLocaleDateString('en-GB',{day:'numeric',month:'short'}));
     const posData=new Array(count).fill(0),neuData=new Array(count).fill(0),negData=new Array(count).fill(0);
-    data.forEach(e=>{
+    rated(data).forEach(e=>{
         const ago=now-new Date(e.created_at).getTime();
         const wi=count-1-Math.max(0,Math.min(count-1,Math.floor(ago/bucketMs)));
         const s=(e.sentiment||'').toLowerCase();
@@ -206,7 +209,7 @@ function buildHeatmap(data){
     const grid=document.getElementById('heatmap-grid');
     grid.innerHTML='';
     const dateMap={};
-    data.forEach(e=>{
+    rated(data).forEach(e=>{
         const ds=new Date(e.created_at).toDateString();
         if(!dateMap[ds])dateMap[ds]=[];
         dateMap[ds].push(e);
@@ -246,10 +249,10 @@ function buildToneChart(data){
     const half=Math.max(1,Math.floor(data.length/2));
     const prev=data.slice(0,half);
     const curr=data.slice(half);
-    const avgScore=(arr)=>arr.length?Math.round(arr.reduce((a,e)=>a+sentimentScore(e),0)/arr.length):0;
+    const avgScore=(list)=>{const arr=rated(list);return arr.length?Math.round(arr.reduce((a,e)=>a+sentimentScore(e),0)/arr.length):0;};
     const avgLex=(arr)=>arr.length?parseFloat((arr.reduce((a,e)=>a+(parseFloat(e.lexical_diversity)||0),0)/arr.length).toFixed(2)):0;
-    const prevScores=[avgScore(prev),Math.round(avgLex(prev)*100),prev.length?Math.round(prev.reduce((a,e)=>a+(e.positive_word_count||0),0)/prev.length):0,prev.length?Math.round(100-prev.reduce((a,e)=>a+(e.mistake_count||0),0)/prev.length*5):0,prev.length?Math.round(prev.reduce((a,e)=>a+(parseInt(e.readability)||50),0)/prev.length):0];
-    const currScores=[avgScore(curr),Math.round(avgLex(curr)*100),curr.length?Math.round(curr.reduce((a,e)=>a+(e.positive_word_count||0),0)/curr.length):0,curr.length?Math.round(100-curr.reduce((a,e)=>a+(e.mistake_count||0),0)/curr.length*5):0,curr.length?Math.round(curr.reduce((a,e)=>a+(parseInt(e.readability)||50),0)/curr.length):0];
+    const prevScores=[avgScore(prev),Math.round(avgLex(prev)*100),rated(prev).length?Math.round(rated(prev).reduce((a,e)=>a+(e.positive_word_count||0),0)/rated(prev).length):0,prev.length?Math.round(100-prev.reduce((a,e)=>a+(e.mistake_count||0),0)/prev.length*5):0,prev.length?Math.round(prev.reduce((a,e)=>a+(parseInt(e.readability)||50),0)/prev.length):0];
+    const currScores=[avgScore(curr),Math.round(avgLex(curr)*100),rated(curr).length?Math.round(rated(curr).reduce((a,e)=>a+(e.positive_word_count||0),0)/rated(curr).length):0,curr.length?Math.round(100-curr.reduce((a,e)=>a+(e.mistake_count||0),0)/curr.length*5):0,curr.length?Math.round(curr.reduce((a,e)=>a+(parseInt(e.readability)||50),0)/curr.length):0];
     toneChartInst=new Chart(ctx,{type:'bar',data:{labels:['Sentiment','Vocabulary','Positivity','Grammar','Readability'],datasets:[{label:'Previous',data:prevScores,backgroundColor:themeVar('--gsoft'),borderRadius:4},{label:'Current',data:currScores,backgroundColor:'rgba(91,196,168,0.65)',borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:themeVar('--chart-tooltip-bg'),titleColor:themeVar('--chart-tooltip-title'),bodyColor:themeVar('--chart-tooltip-body'),borderColor:themeVar('--chart-tooltip-border'),borderWidth:1}},scales:{x:{grid:{display:false},ticks:{color:themeVar('--chart-tick'),font:{size:10}}},y:{grid:{color:themeVar('--chart-grid')},ticks:{color:themeVar('--chart-tick'),font:{size:10}}}}}});
 }
 
@@ -285,7 +288,7 @@ function buildRadarChart(data){
 function buildTrendMini(data){
     const ctx=document.getElementById('trendMini').getContext('2d');
     if(trendMiniInst)trendMiniInst.destroy();
-    const sorted=[...data].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+    const sorted=rated(data).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
     const chunkSize=Math.max(1,Math.ceil(sorted.length/7));
     const posData=[],negData=[],labels=[];
     for(let i=0;i<sorted.length;i+=chunkSize){
@@ -301,7 +304,7 @@ function buildMonthTimeline(data){
     const container=document.getElementById('month-timeline');
     container.innerHTML='';
     const monthMap={};
-    data.forEach(e=>{
+    rated(data).forEach(e=>{
         const key=new Date(e.created_at).toLocaleDateString('en-US',{month:'short',year:'numeric'});
         if(!monthMap[key])monthMap[key]=[];
         monthMap[key].push(e);
@@ -345,12 +348,13 @@ function updateStatsStrip(data){
         document.getElementById('dist-neg').textContent='—';
         return;
     }
-    const avgScore=Math.round(data.reduce((a,e)=>a+sentimentScore(e),0)/total);
+    const moods=rated(data);
+    const avgScore=moods.length?Math.round(moods.reduce((a,e)=>a+sentimentScore(e),0)/moods.length):'—';
     const totalWords=data.reduce((a,e)=>a+(e.word_count||0),0);
     const avgLex=data.reduce((a,e)=>a+(parseFloat(e.lexical_diversity)||0),0)/total;
-    const pos=data.filter(e=>(e.sentiment||'').toLowerCase().includes('positive')).length;
-    const neg=data.filter(e=>(e.sentiment||'').toLowerCase().includes('negative')).length;
-    const neu=total-pos-neg;
+    const pos=moods.filter(e=>(e.sentiment||'').toLowerCase().includes('positive')).length;
+    const neg=moods.filter(e=>(e.sentiment||'').toLowerCase().includes('negative')).length;
+    const neu=moods.length-pos-neg;
     document.getElementById('avg-sentiment-val').textContent=avgScore;
     document.getElementById('avg-sentiment-delta').textContent=`${pos} positive entries`;
     document.getElementById('entries-val').textContent=total;
@@ -503,7 +507,7 @@ async function init(){
             await window.MindNookBaseline.loadConsentScopes(sb,user.id);
             await window.MindNookBaseline.syncGoalsFromSupabase(sb,user.id);
         }
-        const rows=await window.MindNookHistory.getHistory(user.id,1000);
+        const rows=await window.MindNookHistory.getHistory(user.id,100000);
         if(rows&&rows.length>0){
             allEntries=rows.slice().sort((a,b)=>new Date(a.t||a.created_at)-new Date(b.t||b.created_at));
         }

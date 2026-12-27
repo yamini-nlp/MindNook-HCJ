@@ -30,8 +30,8 @@ function initCalibrationWizard(){
   const container=document.getElementById('calibrationWizardContainer');
   if(!container||calibrationWizard)return;
   calibrationWizard=window.MindNookCalibrationWizard.renderCalibrationWizard(container,{
-    initialCfp:0.6,
-    initialCfn:0.4
+    initialCfp:0.4,
+    initialCfn:0.6
   });
 }
 
@@ -64,8 +64,9 @@ function goNext(){if(current<total)goTo(current+1);}
 function goBack(){if(current>1)goTo(current-1);}
 function toggleGoal(el){el.classList.toggle('selected');}
 function toggleChip(el){el.classList.toggle('selected');}
+const PILL_GROUPS={freq:'[data-onclick="onboarding-5"]',time:'[data-onclick="onboarding-6"]'};
 function togglePill(el,group){
-  document.querySelectorAll(`[onclick*="togglePill"][onclick*="'${group}'"]`).forEach(p=>p.classList.remove('selected'));
+  document.querySelectorAll(PILL_GROUPS[group]).forEach(p=>p.classList.remove('selected'));
   el.classList.add('selected');
 }
 function toggleSwitch(el){el.classList.toggle('on');}
@@ -79,8 +80,8 @@ function readFeatureSettings(){
 function renderSummary(){
   const goals=selectedTexts('.goal-card.selected .gc-title');
   const emotions=selectedTexts('.chip.selected');
-  const frequency=selectedTexts('.pill-select.selected[onclick*="\'freq\'"]')[0];
-  const time=selectedTexts('.pill-select.selected[onclick*="\'time\'"]')[0];
+  const frequency=selectedTexts(PILL_GROUPS.freq+'.selected')[0];
+  const time=selectedTexts(PILL_GROUPS.time+'.selected')[0];
   const features=readFeatureSettings();
   const featureLabels={reminders:'Show in-app journaling reminders',weekly_summary:'Show a weekly emotional summary',mood_tracking:'Track your mood over time',vocab_growth:'Follow vocabulary and writing growth',recommendations:'Offer AI recommendations'};
   const lines=window.mnFeatureKeys.filter(key=>features[key]).map(key=>featureLabels[key]);
@@ -130,12 +131,12 @@ async function enterMindNook(){
   const selectedGoals=[...document.querySelectorAll('.goal-card.selected')].map(el=>el.querySelector('.gc-title').textContent.trim());
   const selectedEmotions=[...document.querySelectorAll('.chip.selected')].map(el=>el.textContent.trim());
   const stressVal=parseInt(document.getElementById('stressSlider')?.value||'5');
-  const freqEl=document.querySelector('[onclick*="\'freq\'"].selected');
-  const timeEl=document.querySelector('[onclick*="\'time\'"].selected');
+  const freqEl=document.querySelector(PILL_GROUPS.freq+'.selected');
+  const timeEl=document.querySelector(PILL_GROUPS.time+'.selected');
   const journalingFrequency=freqEl?freqEl.textContent.trim():'';
   const preferredTime=timeEl?timeEl.textContent.trim():'';
 
-  const wizardValues=calibrationWizard?calibrationWizard.getValues():{cfp:0.6,cfn:0.4};
+  const wizardValues=calibrationWizard?calibrationWizard.getValues():{cfp:0.4,cfn:0.6};
   const presetNames=Object.keys(window.MindNookCalibrationWizard.PRESETS);
   const matchedPreset=presetNames.find(name=>{
     const p=window.MindNookCalibrationWizard.PRESETS[name];

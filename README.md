@@ -39,7 +39,7 @@ The application computes all five framework layers on every journal entry, persi
 - **Personal baseline tracking** — each entry's sentiment score is compared against the user's own historical mean (`computeSentimentBaseline`, μ_user), reported as a z-score deviation (`computePersonalBaselineDelta`), alongside a separate fixed-reference comparison against a constant population point (mean 50, stdDev 15, `computePopulationDelta`) shown side-by-side on the dashboard.
 - **Longitudinal mood modelling** — a multi-window OLS regression over recent entries classifies the current trend across five labels (stable / declining / improving / cyclical / stabilizing).
 - **Hyperbole-aware crisis screening** — a client-side, negation-aware lexicon distinguishes figurative catastrophizing ("this ruined my whole week") from genuine acute-risk language before anything reaches the AI or an escalation banner.
-- **LLM output moderation** — every AI reply is checked against a moderation pass before being shown; an unsafe verdict triggers one regeneration attempt, with a fixed safe template as the final fallback (`ethical_guardrail.js` + `analyze-journal`'s `mode=moderate`).
+- **LLM output moderation** — every AI reply is checked against a moderation pass before being shown; an unsafe verdict triggers one regeneration attempt, with a fixed safe template as the final fallback (inside `analyze-journal`'s `mode=chat` request).
 - **Nook AI companion** — a chat interface whose system prompt is rebuilt per conversation from the live values of all five framework layers, so its tone is derived from the user's actual current state.
 - **Configurable + adaptive sensitivity** — users set their own false-positive/false-negative cost trade-off during onboarding through a calibration wizard (live τ* preview), and the underlying utility weights nudge automatically within fixed bounds based on the user's own feedback history, with one-click restore of the chosen calibration.
 - **Explanations and feedback** — every AI response can be expanded into its layer-by-layer reasoning, with a "this doesn't seem right" flag that records which layer the user disagreed with.
@@ -74,7 +74,7 @@ These sit around the five-layer framework rather than inside it, and are as load
 | `crisis_screen.js` | Client-side, negation-aware lexicon match for acute-risk phrasing; does not call an LLM, so it works even if the network is unavailable |
 | `hyperbole_lexicon.js` | Distinguishes superlative/absolutist figurative language ("worst day ever") from literal risk statements, reducing false escalation on ordinary venting |
 | `crisis_banner.js` + escalation logging | Renders an acute-risk banner with crisis resources, or a softer pattern-level note for sustained low mood |
-| `ethical_guardrail.js` + moderation prompt in `analyze-journal` | Every AI-generated reply is passed back through the LLM in a moderation pass before display; an unsafe verdict triggers one regeneration attempt, then falls back to a fixed safe template. If the moderation call itself errors (e.g. network failure), the guardrail fails open and shows the original reply rather than blocking it |
+| Moderation inside `analyze-journal` | Every chat reply is checked by a second LLM pass before it is returned; an unsafe verdict triggers one regeneration, then a fixed safe template. If the moderation call fails, the safe template is returned |
 | `user_consent_scopes` + Privacy Center | Sentiment, pragmatic, temporal, goal-inference, and full-history-chat-access are each independently toggleable; turning one off stops that computation, it doesn't just hide the output |
 | `privacy-export` / `privacy-delete` edge functions | Full export of entries, goals, preferences, and every analysis layer; deletion requires a typed confirmation phrase (or fresh re-authentication) server-side, cascading across all user-linked tables while leaving the auth account active |
 | `preference-learning` edge function | Reads the user's feedback history; once at least 10 feedback events exist (evaluated over a rolling window of 20), nudges `w_task` / `w_safety` / `lambda_autonomy` / `cfp_weight` / `cfn_weight` by fixed steps (up to ±0.02, with some weights stepped at half that) clamped to hand-set bounds — a bounded heuristic adjustment, not a trained model |
@@ -106,7 +106,7 @@ User Entry (Quill Rich Text Editor)
   [Edge Function: analyze-journal — Deno / Supabase]
   ├── mode=analysis  → structured per-entry analysis record
   ├── mode=chat      → Nook AI with a server-built system prompt
-  ├── mode=moderate  → safety pass on generated replies (ethical_guardrail.js caller)
+  ├── mode=moderate  → standalone safety pass (chat replies are moderated within mode=chat)
   └── mode=insights  → AI growth cards for the analytics dashboard
         │
         ▼
@@ -224,7 +224,7 @@ npm test
 - **Preference learning is a heuristic, not model training:** `preference-learning` applies a fixed step (up to ±0.02, halved for some weights) per feedback direction within hand-set bounds, after at least 10 qualifying feedback events. It adapts to the user but does not fit a model to their feedback data in any statistical sense.
 - **The population comparison is a constant, not a measured norm:** `computePopulationDelta()` compares against a hardcoded `{ mean: 50, stdDev: 15 }`, not a value derived from real aggregate user data.
 - **`analyze-journal` accepts unauthenticated requests:** unlike the other edge functions, a request with no Authorization header (or the public anon key) still reaches the LLM, without an associated user for row-level scoping. This is fine for the chat/insights flow as currently wired from an authenticated client, but is worth hardening before treating it as a trust boundary.
-- **Moderation fails open on transport errors:** if the call to the moderation pass itself throws (e.g. a network error), `ethical_guardrail.js` shows the original, unmoderated reply rather than blocking it — the regeneration/fallback-template path only runs when the moderation pass actually returns an "unsafe" verdict.
+- **Moderation fails closed:** if the moderation call errors, the chat returns a fixed safe template in place of the model reply.
 - **LLM non-determinism:** repeated analysis of the same entry may return slightly different sentiment labels due to temperature.
 - **Lexicon coverage:** hand-curated word sets (sentiment, hyperbole, crisis-phrase) miss domain-specific or culturally nuanced expressions; a distributional lexicon (e.g. NRC Emotion Lexicon) would improve recall.
 - **TTR length sensitivity:** TTR decreases as text length increases; MATTR or MTLD would be more robust for cross-entry vocabulary comparison.
@@ -342,7 +342,6 @@ MindNook-HCJ/
 │   ├── baseline_constants.js         # Fixed population reference point (mean 50, stdDev 15)
 │   ├── entry_layers.js               # Shared entry analysis for save and edit
 │   ├── utility_decomposition.js      # L5 utility/action-selection math
-│   ├── ethical_guardrail.js          # LLM output moderation + regeneration
 │   ├── crisis_screen.js              # Client-side, negation-aware acute-risk phrase detection
 │   ├── crisis_banner.js              # Acute/pattern escalation UI
 │   ├── crisis_resources.json         # Crisis-line data

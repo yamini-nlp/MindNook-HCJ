@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
-import { enforceRateLimit, withCors } from "../_shared/common.ts";
+import { enforceRateLimit, fetchAllRows, withCors } from "../_shared/common.ts";
 
 function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -55,7 +55,12 @@ Deno.serve(withCors(async (req) => {
       escalationEventsRes,
       moderationEventsRes,
     ] = await Promise.all(
-      tables.map((table) => userClient.from(table).select("*").eq("user_id", userId))
+      tables.map((table) => {
+        const key = table === "user_consent_scopes" || table === "user_temporal_state" ? "user_id" : "id";
+        return fetchAllRows((from, to) =>
+          userClient.from(table).select("*").eq("user_id", userId).order(key, { ascending: true }).range(from, to)
+        );
+      })
     );
 
     const results = [

@@ -1,105 +1,80 @@
-window.MindNookHistory = (function () {
-  function timeOfDayBucket(date) {
-    const h = date.getHours();
-    if (h >= 5 && h < 12) return 'morning';
-    if (h >= 12 && h < 17) return 'afternoon';
-    if (h >= 17 && h < 21) return 'evening';
-    return 'night';
-  }
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
+import { enforceRateLimit, fetchAllRows, withCors } from "../_shared/common.ts";
 
-  function wordCountBucket(count) {
-    if (!count || count <= 0) return 'unknown';
-    if (count < 80) return 'short';
-    if (count < 300) return 'medium';
-    return 'long';
-  }
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
 
-  function detectDevice() {
-    const ua = (navigator.userAgent || '').toLowerCase();
-    if (!ua) return 'desktop';
-    if (/ipad|android(?!.*mobile)|tablet/.test(ua)) return 'mobile';
-    if (/mobile|iphone|ipod|blackberry|windows phone/.test(ua)) return 'mobile';
-    return 'desktop';
-  }
+Deno.serve(withCors(async (req) => {
+  try {
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+    const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 
-  function buildEntryMetadata(opts) {
-    opts = opts || {};
-    return {
-      mode: opts.mode || 'journal',
-      device: detectDevice(),
-      time_of_day_bucket: timeOfDayBucket(new Date()),
-      word_count_bucket: wordCountBucket(opts.wordCount || 0)
-    };
-  }
+    const authHeader = req.headers.get("Authorization") || "";
+    const token = authHeader.replace("Bearer ", "").trim();
+    if (!token || token === ANON_KEY) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
 
-  async function fallbackFetch(userId, limit) {
-    const { data, error } = await window.__sb
-      .from('journal_entries')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(limit || 50);
-    if (error) throw error;
-    return (data || []).map(function (row) {
-      return Object.assign({}, row, {
-        x: row.id,
-        t: row.created_at,
-        s: row.sentiment_score != null ? row.sentiment_score : null,
-        m: row.metadata || {}
-      });
+    const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+      global: { headers: { Authorization: authHeader } },
     });
-  }
 
-  async function getHistory(userId, limit) {
-    if (!userId || !window.__sb) return [];
+    const { data: userData, error: userError } = await userClient.auth.getUser();
+    if (userError || !userData?.user) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+    const userId = userData.user.id;
+
+    const limited = await enforceRateLimit(userClient, "user-history");
+    if (limited) return limited;
+
+    let limit = 50;
     try {
-      const { data, error } = await window.__sb.functions.invoke('user-history', {
-        body: { limit: limit || 50 }
-      });
-      if (error) throw error;
-      if (!data || !data.history) throw new Error('empty_history_response');
-      return data.history;
-    } catch (err) {
-      console.warn('getHistory: edge function failed, falling back to direct query.', err && err.message);
-      try {
-        return await fallbackFetch(userId, limit);
-      } catch (fallbackErr) {
-        console.error('getHistory: fallback query failed.', fallbackErr);
-        return [];
+      const body = await req.json();
+      if (body && Number.isFinite(body.limit)) {
+        limit = Math.max(1, Math.min(100000, Math.floor(body.limit)));
       }
+    } catch (_e) {
+      limit = 50;
     }
-  }
 
-  function computeStreak(entries) {
-    if (!entries || !entries.length) return 0;
-    var days = new Set(entries.map(function (e) { return new Date(e.created_at).toDateString(); }));
-    var day = new Date();
-    if (!days.has(day.toDateString())) day.setDate(day.getDate() - 1);
-    var streak = 0;
-    while (days.has(day.toDateString())) {
-      streak++;
-      day.setDate(day.getDate() - 1);
+    const { data: scopeRow, error: scopeError } = await userClient
+      .from("user_consent_scopes")
+      .select("sentiment")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const sentimentAllowed = !scopeError && (!scopeRow || scopeRow.sentiment !== false);
+
+    const { data, error } = await fetchAllRows(
+      (from, to) => userClient.rpc("get_user_history", { uid: userId, lim: limit }).range(from, to),
+      limit,
+    );
+    if (error) {
+      return jsonResponse({ error: "Failed to load history" }, 500);
     }
-    return streak;
-  }
 
-  async function getEntryDates(userId) {
-    var rows = [];
-    for (;;) {
-      var res = await window.__sb
-        .from('journal_entries')
-        .select('created_at')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .range(rows.length, rows.length + 999);
-      if (res.error) {
-        console.warn('Could not load entry dates:', res.error);
-        return null;
+    const history = data.map((row: { x: number; t: string; s: number | null; m: Record<string, unknown>; entry: Record<string, unknown> }) => {
+      const entry = { ...(row.entry || {}) };
+      if (!sentimentAllowed) {
+        delete entry.sentiment_score;
+        delete entry.sentiment_baseline_delta;
       }
-      if (!res.data || !res.data.length) return rows;
-      rows = rows.concat(res.data);
-    }
-  }
+      return {
+        ...entry,
+        x: row.x,
+        t: row.t,
+        s: sentimentAllowed ? row.s : null,
+        m: row.m || {},
+      };
+    });
 
-  return { getHistory: getHistory, buildEntryMetadata: buildEntryMetadata, computeStreak: computeStreak, getEntryDates: getEntryDates };
-})();
+    return jsonResponse({ history });
+  } catch (err) {
+    console.error("user-history failed:", err);
+    return jsonResponse({ error: "Unexpected server error" }, 500);
+  }
+}));

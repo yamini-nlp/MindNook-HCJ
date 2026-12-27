@@ -111,6 +111,14 @@ async function fetchContent(a,jtext){
     }
 }
 
+function readabilityLabel(score){
+    if(score>90)return'Very Easy';
+    if(score>70)return'Easy';
+    if(score>50)return'Standard';
+    if(score>30)return'Difficult';
+    return'Advanced';
+}
+
 function calcReadability(text){
     const sentences=text.split(/[.!?]+/).filter(s=>s.trim().length>0);
     const words=text.trim().split(/\s+/).filter(w=>w.length>0);
@@ -122,12 +130,7 @@ function calcReadability(text){
     if(!sentences.length||!words.length)return{score:0,label:'N/A',avgSentLen:0};
     const score=206.835-1.015*(words.length/sentences.length)-84.6*(syllables/words.length);
     const clamped=Math.max(0,Math.min(100,Math.round(score)));
-    let label='Advanced';
-    if(clamped>90)label='Very Easy';
-    else if(clamped>70)label='Easy';
-    else if(clamped>50)label='Standard';
-    else if(clamped>30)label='Difficult';
-    return{score:clamped,label,avgSentLen:Math.round(words.length/sentences.length)};
+    return{score:clamped,label:readabilityLabel(clamped),avgSentLen:Math.round(words.length/sentences.length)};
 }
 
 function renderPragmatic(pragmatic){
@@ -143,6 +146,7 @@ function renderPragmatic(pragmatic){
         {key:'expression',label:'Express'},
         {key:'helpSeeking',label:'Help'},
         {key:'question',label:'Question'},
+        {key:'request',label:'Request'},
     ];
     distEl.replaceChildren(...items.map(it=>{
         const item=window.mnEl('div','pragmatic-item');
@@ -158,27 +162,17 @@ function scoreToQualitative(score){
     return'Low';
 }
 
-async function renderGoalAlignment(a,jtext){
-    if(!window.MindNookBaseline)return;
+function renderGoalAlignment(a){
     const card=document.getElementById('goal-align-card');
-    const storedGoals=JSON.parse(mnStore.getItem('mindnook_goals')||'[]');
-    if(!storedGoals.length){card.style.display='none';return;}
-    let entries=[];
-    try{
-        if(window.__sb&&window.__user){
-            const{data}=await window.__sb.from('journal_entries').select('*').eq('user_id',window.__user.id).order('created_at',{ascending:false}).limit(10);
-            entries=data||[];
-        }
-    }catch(e){console.warn('Could not fetch entries for goal alignment',e);}
-    const goalAlign=window.MindNookBaseline.computeGoalAlignment(a,entries);
-    if(goalAlign.score===null){card.style.display='none';return;}
+    const goalAlign=a.goalAlignment;
+    if(!goalAlign||goalAlign.disabled||goalAlign.score==null){card.style.display='none';return;}
     card.style.display='block';
     document.getElementById('goal-align-qualitative').innerText=scoreToQualitative(goalAlign.score);
     document.getElementById('goal-align-label').innerText=goalAlign.label;
     document.getElementById('goal-align-detail').innerText=goalAlign.detail;
     setTimeout(()=>{document.getElementById('goal-align-bar').style.width=goalAlign.score+'%';},400);
     const tagsEl=document.getElementById('goal-tags');
-    (goalAlign.goals||[]).forEach(g=>{
+    (goalAlign.goals||JSON.parse(mnStore.getItem('mindnook_goals')||'[]')).forEach(g=>{
         const span=document.createElement('span');
         span.className='goal-tag';
         span.innerText=g;
@@ -222,7 +216,7 @@ async function init(){
                 if(dbEntry.layer5_action)a.utilityScore=dbEntry.layer5_action;
                 if(dbEntry.layer5_breakdown)a.utilityScoreBreakdown=dbEntry.layer5_breakdown;
                 if(dbEntry.layer3_temporal)a.temporalTrend=dbEntry.layer3_temporal;
-                if(dbEntry.sentiment)a.sentiment=dbEntry.sentiment;
+                a.sentiment=dbEntry.sentiment;
                 if(dbEntry.word_count)a.wordCount=dbEntry.word_count;
                 if(dbEntry.sentence_count)a.sentenceCount=dbEntry.sentence_count;
                 if(dbEntry.unique_words)a.uniqueWords=dbEntry.unique_words;
@@ -243,37 +237,36 @@ async function init(){
         const orb=document.getElementById('sent-orb');
         orb.className='orb '+(a.sentiment||'Neutral');
         document.getElementById('orb-icon').innerText=icons[a.sentiment]||'🌤️';
-        document.getElementById('orb-word').innerText=a.sentiment||'Neutral';
+        document.getElementById('orb-word').innerText=a.sentiment||'Not analyzed';
 
         document.getElementById('sw').innerText=a.wordCount||0;
         document.getElementById('ss').innerText=a.sentenceCount||0;
         document.getElementById('su').innerText=a.uniqueWords||'—';
         document.getElementById('sm').innerText=a.mistakeCount||0;
-        document.getElementById('sr').innerText=a.readability||'—';
+        const local=calcReadability(jtext);
+        const readScore=Number.isFinite(parseFloat(a.readability))?Math.round(parseFloat(a.readability)):local.score;
+        document.getElementById('sr').innerText=readScore||'—';
 
         const counts=countTone(jtext);
-        let pos=counts.pos,neg=counts.neg,neu=counts.neu;
-        if((a.positiveWordCount||0)+(a.negativeWordCount||0)>0){
-            pos=Math.round((pos+(a.positiveWordCount||0))/2);
-            neg=Math.round((neg+(a.negativeWordCount||0))/2);
-            neu=Math.round((neu+(a.neutralWordCount||0))/2);
-        }
+        const moodOn=!!a.sentiment;
+        const hasAiCounts=(a.positiveWordCount||0)+(a.negativeWordCount||0)+(a.neutralWordCount||0)>0;
+        const source=hasAiCounts?{pos:a.positiveWordCount||0,neg:a.negativeWordCount||0,neu:a.neutralWordCount||0}:counts;
+        const pos=moodOn?source.pos:0,neg=moodOn?source.neg:0,neu=moodOn?source.neu:0;
         const total=(pos+neg+neu)||1;
         setBar('tfp','tvp','pcp',pos,total);
         setBar('tfn','tvn','pcn',neg,total);
         setBar('tfu','tvu','pcu',neu,total);
 
         const tagsEl=document.getElementById('emotionTags');
-        counts.posFound.forEach(w=>{const t=document.createElement('span');t.className='etag pos';t.textContent=w;tagsEl.appendChild(t);});
-        counts.negFound.forEach(w=>{const t=document.createElement('span');t.className='etag neg';t.textContent=w;tagsEl.appendChild(t);});
+        (moodOn?counts.posFound:[]).forEach(w=>{const t=document.createElement('span');t.className='etag pos';t.textContent=w;tagsEl.appendChild(t);});
+        (moodOn?counts.negFound:[]).forEach(w=>{const t=document.createElement('span');t.className='etag neg';t.textContent=w;tagsEl.appendChild(t);});
 
         const words=jtext.trim().split(/\s+/).filter(w=>w.length>0);
         const uniqueRatio=words.length>0?((a.uniqueWords||0)/words.length*100).toFixed(0)+'%':'—';
         document.getElementById('ic-vocab').innerText=uniqueRatio;
 
-        const rd=calcReadability(jtext);
-        document.getElementById('ic-complex').innerText=rd.avgSentLen||'—';
-        document.getElementById('ic-read').innerText=rd.score?rd.score+' · '+rd.label:'—';
+        document.getElementById('ic-complex').innerText=local.avgSentLen||'—';
+        document.getElementById('ic-read').innerText=readScore?readScore+' · '+readabilityLabel(readScore):'—';
 
         const emotionalWords=pos+neg;
         const density=words.length>0?((emotionalWords/words.length)*100).toFixed(1):'—';
@@ -286,7 +279,7 @@ async function init(){
             renderPragmatic(pragmatic);
         }
 
-        await renderGoalAlignment(a,jtext);
+        renderGoalAlignment(a);
         if(window.MindNookExplanation){
             const explainContainer=document.getElementById('explanation-panel-container');
             const l1={sentiment:a.sentiment,positiveWordCount:a.positiveWordCount,negativeWordCount:a.negativeWordCount,sentimentConfidence:a.sentimentConfidence};

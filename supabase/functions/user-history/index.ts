@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
-import { enforceRateLimit, withCors } from "../_shared/common.ts";
+import { enforceRateLimit, fetchAllRows, withCors } from "../_shared/common.ts";
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -36,7 +36,7 @@ Deno.serve(withCors(async (req) => {
     try {
       const body = await req.json();
       if (body && Number.isFinite(body.limit)) {
-        limit = Math.max(1, Math.min(2000, Math.floor(body.limit)));
+        limit = Math.max(1, Math.min(100000, Math.floor(body.limit)));
       }
     } catch (_e) {
       limit = 50;
@@ -49,12 +49,15 @@ Deno.serve(withCors(async (req) => {
       .maybeSingle();
     const sentimentAllowed = !scopeError && (!scopeRow || scopeRow.sentiment !== false);
 
-    const { data, error } = await userClient.rpc("get_user_history", { uid: userId, lim: limit });
+    const { data, error } = await fetchAllRows(
+      (from, to) => userClient.rpc("get_user_history", { uid: userId, lim: limit }).range(from, to),
+      limit,
+    );
     if (error) {
       return jsonResponse({ error: "Failed to load history" }, 500);
     }
 
-    const history = (data || []).map((row: { x: number; t: string; s: number | null; m: Record<string, unknown>; entry: Record<string, unknown> }) => {
+    const history = data.map((row: { x: number; t: string; s: number | null; m: Record<string, unknown>; entry: Record<string, unknown> }) => {
       const entry = { ...(row.entry || {}) };
       if (!sentimentAllowed) {
         delete entry.sentiment_score;

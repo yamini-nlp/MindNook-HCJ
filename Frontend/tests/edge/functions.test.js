@@ -28,7 +28,7 @@ describe('preference-learning', () => {
   }
 
   it('adjusts weights after repeated over-intervention complaints', async () => {
-    const { client, json } = await run({ action_feedback: feedback('down') });
+    const { client, json } = await run({ action_feedback: feedback('down'), user_preferences: [{}] });
     expect(json.adjusted).toBe(true);
     expect(json.new_weights.lambda_autonomy).toBeCloseTo(0.12);
     expect(client.calls.some((c) => c.table === 'user_preferences' && c.op === 'update')).toBe(true);
@@ -40,7 +40,7 @@ describe('preference-learning', () => {
   });
 
   it('counts a thumbs-down on encourage as under-intervention', async () => {
-    const { json } = await run({ action_feedback: feedback('down', 'encourage') });
+    const { json } = await run({ action_feedback: feedback('down', 'encourage'), user_preferences: [{}] });
     expect(json.adjusted).toBe(true);
     expect(json.new_weights.cfn_weight).toBeGreaterThan(0.6);
   });
@@ -51,7 +51,7 @@ describe('preference-learning', () => {
   });
 
   it('reverts to the defaults when no calibration is stored', async () => {
-    const { json } = await run({}, { revert: true });
+    const { json } = await run({ user_preferences: [{}] }, { revert: true });
     expect(json.weights.w_task).toBe(0.4);
   });
 
@@ -74,8 +74,8 @@ describe('privacy', () => {
     const client = fakeSupabase();
     const handler = await loadFunction('privacy-delete', client);
     expect((await handler(post({ confirmationPhrase: 'DELETE MY DATA' }))).status).toBe(200);
-    expect(client.calls).toHaveLength(8);
-    client.calls.forEach((c) => expect(c.filters).toContainEqual(['user_id', 'user-1']));
+    expect(client.calls).toHaveLength(0);
+    expect(client.rpcCalls).toContainEqual({ name: 'delete_user_data', args: { p_user_id: 'user-1' } });
   });
 
   it('exports every table scoped to the user', async () => {

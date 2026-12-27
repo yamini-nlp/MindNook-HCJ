@@ -64,4 +64,15 @@ if(sb){
     }
   })();
 }
-window.signOut=async function(){if(sb){await sb.auth.signOut();}localStorage.clear();window.location.href='index.html';};
+window.signOut=async function(){
+  if(sb){
+    const{data:{session}}=await sb.auth.getSession();
+    const userId=session?.user?.id;
+    if(userId){
+      localStorage.setItem('mn_explicit_signout',JSON.stringify({id:userId,at:Date.now()}));
+      Object.keys(localStorage).filter(key=>key.startsWith('mn:'+userId+':')).forEach(key=>localStorage.removeItem(key));
+    }
+    await sb.auth.signOut();
+  }
+  window.location.href='index.html';
+};

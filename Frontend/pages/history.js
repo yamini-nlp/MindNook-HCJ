@@ -16,7 +16,7 @@ day:d.toDateString(),
 };
 }
 function buildMoodChart(entries){
-const slice=[...entries].reverse().slice(-20);
+const slice=entries.filter(e=>e.sentiment).slice(0,20).reverse();
 const labels=slice.map(e=>new Date(e.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}));
 const sentVal=s=>s==='Positive'?2:s==='Neutral'?1:0;
 const data=slice.map(e=>sentVal(e.sentiment));
@@ -66,7 +66,7 @@ if(!has)return;
 byId('agg-total').innerText=entries.length;
 byId('agg-pos').innerText=entries.filter(e=>e.sentiment==='Positive').length;
 byId('agg-neg').innerText=entries.filter(e=>e.sentiment==='Negative').length;
-byId('agg-neu').innerText=entries.filter(e=>e.sentiment==='Neutral'||!e.sentiment).length;
+byId('agg-neu').innerText=entries.filter(e=>e.sentiment==='Neutral').length;
 let streak=0;
 const today=new Date();today.setHours(0,0,0,0);
 const days=new Set(entries.map(e=>new Date(e.created_at).toDateString()));
@@ -76,7 +76,7 @@ buildMoodChart(entries);
 }
 function renderTimeline(){
 const query=byId('entry-search').value.trim().toLowerCase();
-const matches=lastEntries.filter(e=>!query||[entryText(e.content),e.sentiment||'Neutral',formatDate(e.created_at).main].join(' ').toLowerCase().includes(query));
+const matches=lastEntries.filter(e=>!query||[entryText(e.content),e.sentiment||'',formatDate(e.created_at).main].join(' ').toLowerCase().includes(query));
 const tl=byId('timeline');
 tl.replaceChildren();
 if(query&&!matches.length){tl.appendChild(window.mnEl('p','entry-status','No entries match your search.'));return;}
@@ -84,7 +84,7 @@ let month='';
 matches.forEach(entry=>{
 const d=formatDate(entry.created_at);
 if(d.month!==month){month=d.month;tl.appendChild(window.mnEl('div','period-label',month));}
-const s=entry.sentiment||'Neutral';
+const s=entry.sentiment||'Unrated';
 const row=window.mnEl('div',`entry-row ${s}`);
 row.tabIndex=0;
 row.setAttribute('role','button');
@@ -204,7 +204,7 @@ window.mnStore.setItem('latestJournalText',text);
 window.mnStore.setItem('mindnook_last_entry_content',text);
 if(result){
 window.mnStore.setItem('latestAnalysis',JSON.stringify(result.analysis));
-window.mnStore.setItem('mindnook_last_entry_sentiment',result.analysis.sentiment);
+window.mnStore.setItem('mindnook_last_entry_sentiment',result.analysis.sentiment||'');
 }
 }
 saveButton.disabled=false;
@@ -239,7 +239,7 @@ if(loadStarted)return;
 const user=window.mnRequireUser();
 if(!user)return;
 loadStarted=true;
-lastEntries=await window.MindNookHistory.getHistory(user.id,1000)||[];
+lastEntries=await window.MindNookHistory.getHistory(user.id,100000)||[];
 renderStats(lastEntries);
 renderTimeline();
 }

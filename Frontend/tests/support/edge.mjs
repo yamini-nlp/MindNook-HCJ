@@ -2,10 +2,12 @@ function fakeSupabase({ user = { id: 'user-1' }, tables = {}, errors = {}, rpc =
   const calls = [];
   const rpcCalls = [];
   function from(table) {
+    let window = null;
     const call = { table, op: 'select', payload: null, filters: [] };
     calls.push(call);
     const result = () => {
-      const rows = tables[table] || [];
+      const all = tables[table] || [];
+      const rows = window ? all.slice(window[0], window[1] + 1) : all;
       return { data: errors[table] ? null : rows, error: errors[table] ? { message: errors[table] } : null, count: rows.length };
     };
     const single = async () => {
@@ -13,11 +15,12 @@ function fakeSupabase({ user = { id: 'user-1' }, tables = {}, errors = {}, rpc =
       return { data: res.data ? res.data[0] || null : null, error: res.error };
     };
     const query = {
+      range: (from, to) => { window = [from, to]; return query; },
       maybeSingle: single,
       single,
       then: (resolve, reject) => Promise.resolve(result()).then(resolve, reject),
     };
-    ['select', 'order', 'limit', 'gte', 'lte', 'ilike'].forEach((name) => { query[name] = () => query; });
+    ['select', 'order', 'limit', 'gte', 'gt', 'lte', 'ilike'].forEach((name) => { query[name] = () => query; });
     ['eq', 'in'].forEach((name) => {
       query[name] = (column, value) => { call.filters.push([column, value]); return query; };
     });
@@ -31,9 +34,12 @@ function fakeSupabase({ user = { id: 'user-1' }, tables = {}, errors = {}, rpc =
     rpcCalls,
     from,
     auth: { getUser: async () => ({ data: { user }, error: user ? null : { message: 'no user' } }) },
-    rpc: async (name, args) => {
+    rpc: (name, args) => {
       rpcCalls.push({ name, args });
-      return rpc[name] || { data: name.includes('rate_limit') ? true : null, error: null };
+      const result = rpc[name] || { data: name.includes('rate_limit') ? true : null, error: null };
+      const promise = Promise.resolve(result);
+      promise.range = (from, to) => Promise.resolve({ ...result, data: Array.isArray(result.data) ? result.data.slice(from, to + 1) : result.data });
+      return promise;
     },
   };
 }

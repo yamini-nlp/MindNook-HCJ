@@ -25,7 +25,7 @@ window.MindNookEntryLayers = (function () {
     if (!response.ok) throw new Error('edge_function_failed');
     const raw = await response.json();
     return {
-      sentiment: raw.sentiment || 'Neutral',
+      sentiment: raw.sentiment === null ? null : raw.sentiment || 'Neutral',
       wordCount: raw.wordCount ?? text.split(/\s+/).length,
       sentenceCount: raw.sentenceCount ?? text.split(/[.!?]+/).filter(s => s.trim()).length,
       uniqueWords: raw.uniqueWords || 0,
@@ -53,7 +53,7 @@ window.MindNookEntryLayers = (function () {
 
   function applyConsent(analysis, consent) {
     if (!consent.sentiment) {
-      Object.assign(analysis, { sentiment: 'Neutral', sentimentScore: null, sentimentConfidence: 0, positiveWordCount: 0, negativeWordCount: 0, neutralWordCount: 0, emotionWords: [] });
+      Object.assign(analysis, { sentiment: null, sentimentScore: null, sentimentConfidence: 0, positiveWordCount: 0, negativeWordCount: 0, neutralWordCount: 0, emotionWords: [] });
     }
     return analysis;
   }
@@ -63,11 +63,14 @@ window.MindNookEntryLayers = (function () {
     const pragmatic = baseline.classifyPragmatic(text);
     analysis.pragmatic = pragmatic;
     const temporalTrend = await baseline.classifyTemporalTrend(entries, { consent });
-    const goalAlignment = baseline.computeGoalAlignment(analysis, entries);
+    const typedGoals = consent.goal_inference ? await baseline.fetchTypedGoals(supabaseClient, userId) : null;
+    const current = { created_at: new Date().toISOString(), sentiment: analysis.sentiment, sentiment_score: analysis.sentimentScore ?? null };
+    const timeline = [current, ...(entries || [])];
+    const goalAlignment = baseline.computeGoalAlignment(analysis, timeline, typedGoals, consent);
     analysis.temporalTrend = temporalTrend;
     analysis.goalAlignment = goalAlignment;
 
-    const sentimentBaseline = baseline.computeSentimentBaseline(entries);
+    const sentimentBaseline = baseline.computeSentimentBaseline(timeline);
     if (consent.sentiment && sentimentBaseline) {
       analysis.sentimentBaseline = sentimentBaseline;
       analysis.sentimentBaselineDelta = baseline.computePersonalBaselineDelta(analysis.sentimentScore ?? 50, sentimentBaseline);
@@ -77,7 +80,6 @@ window.MindNookEntryLayers = (function () {
       { sentiment: analysis.sentiment, positiveWordCount: analysis.positiveWordCount, negativeWordCount: analysis.negativeWordCount },
       pragmatic, temporalTrend, goalAlignment, storedPreferences(), entries
     );
-    const typedGoals = await baseline.fetchTypedGoals(supabaseClient, userId);
     const filtered = baseline.applyEthicalFilter(utilityScore.action, entries, analysis, {
       l3: temporalTrend, rawText: text, typedGoals, returnDetails: true,
     });

@@ -88,7 +88,7 @@ describe('goal clarification threshold (tau* = 0.35)', () => {
     expect(result.lowConfidenceGoal).toEqual({ id: 'g1', text: 'write more clearly', confidence: 0.2 });
   });
 
-  it('does not surface a pending goal at or above tau*', () => {
+  it('keeps a pending goal at or above tau* awaiting confirmation', () => {
     localStorage.setItem('mindnook_tau_goal', '0.35');
     localStorage.setItem('mindnook_goals', JSON.stringify(['travel more']));
     const typedGoals = [
@@ -98,6 +98,6 @@ describe('goal clarification threshold (tau* = 0.35)', () => {
     const analysis = { sentiment: 'Positive', positiveWordCount: 6, lexicalDiversity: 0.4, wordCount: 120 };
     const result = baseline.computeGoalAlignment(analysis, [], typedGoals, null);
 
-    expect(result.lowConfidenceGoal).toBeUndefined();
+    expect(result.lowConfidenceGoal).toEqual({ id: 'g2', text: 'reduce anxiety', confidence: 0.5 });
   });
 });

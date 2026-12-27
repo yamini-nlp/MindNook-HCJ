@@ -228,7 +228,7 @@ Deno.serve(withCors(async (req) => {
       .order("created_at", { ascending: false })
       .limit(ATTENTION_WINDOW);
 
-    const attentionContributors = computeAttention(hCurrent, WEIGHTS, [...(recentEntries ?? [])].reverse());
+    const attentionContributors = computeAttention(hCurrent, WEIGHTS, (recentEntries ?? []).filter((e) => e.sentiment_score != null).reverse());
 
     if (mode === "update" && entry_id) {
       await supabase

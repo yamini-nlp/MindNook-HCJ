@@ -51,6 +51,61 @@ export function computeAutonomyCost(action: string, userAutonomyPreference: numb
 
 export interface UtilityWeights { w_task: number; w_safety: number; lambda_privacy: number; lambda_autonomy: number; }
 
+export const DEFAULT_UTILITY_WEIGHTS: UtilityWeights = { w_task: 0.4, w_safety: 0.35, lambda_privacy: 0.15, lambda_autonomy: 0.10 };
+
+export function normalizeWeights(raw: Partial<UtilityWeights> | null | undefined): UtilityWeights {
+  const read = (key: keyof UtilityWeights) => {
+    const value = raw?.[key];
+    return clamp(typeof value === "number" && Number.isFinite(value) ? value : DEFAULT_UTILITY_WEIGHTS[key], 0, 1);
+  };
+  const weights: UtilityWeights = {
+    w_task: read("w_task"),
+    w_safety: read("w_safety"),
+    lambda_privacy: read("lambda_privacy"),
+    lambda_autonomy: read("lambda_autonomy"),
+  };
+  const pairs: [keyof UtilityWeights, keyof UtilityWeights][] = [["w_task", "w_safety"], ["lambda_privacy", "lambda_autonomy"]];
+  for (const [a, b] of pairs) {
+    const sum = weights[a] + weights[b];
+    if (sum > 1) {
+      weights[a] /= sum;
+      weights[b] /= sum;
+    }
+  }
+  return weights;
+}
+
+const GOAL_STOPWORDS = new Set(["a", "an", "the", "to", "of", "and", "or", "my", "i", "me", "be", "more", "better", "in", "on", "at", "for", "with", "about", "want", "would", "like", "try", "trying", "get", "become", "feel", "feeling", "how", "is", "am", "are", "that", "this", "their", "own"]);
+
+const GOAL_SYNONYMS: Record<string, string> = {
+  reduce: "manage", lower: "manage", handle: "manage", control: "manage", cope: "manage", decrease: "manage",
+  anxiety: "stress", anxious: "stress", stressed: "stress", worry: "stress", worries: "stress", tension: "stress", pressure: "stress", overwhelm: "stress",
+  improve: "improve", enhance: "improve", boost: "improve", build: "improve", strengthen: "improve", develop: "improve",
+  emotions: "emotion", emotional: "emotion", feelings: "emotion",
+  writing: "write", writer: "write", journaling: "write", journal: "write",
+  sleeping: "sleep", rest: "sleep",
+  confident: "confidence",
+  work: "work", job: "work", career: "work",
+  understand: "understand", explore: "understand", recognise: "understand", recognize: "understand", process: "understand",
+};
+
+export function goalTokens(text: string): Set<string> {
+  const words = String(text || "").toLowerCase().normalize("NFKD").match(/[\p{L}\p{N}]+/gu) || [];
+  return new Set(
+    words
+      .filter((word) => !GOAL_STOPWORDS.has(word))
+      .map((word) => GOAL_SYNONYMS[word] ?? GOAL_SYNONYMS[word.replace(/(ing|ed|(?<!s)s)$/, "")] ?? word.replace(/(ing|ed|(?<!s)s)$/, "")),
+  );
+}
+
+export function isSimilarGoal(a: string, b: string): boolean {
+  const left = goalTokens(a);
+  const right = goalTokens(b);
+  if (!left.size || !right.size) return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  const shared = [...left].filter((token) => right.has(token)).length;
+  return shared / (left.size + right.size - shared) >= 0.6;
+}
+
 export const SUPERLATIVE_MARKERS = [
   "worst", "best", "always", "never", "completely", "totally", "literally",
   "absolutely", "entirely", "forever", "impossible", "everyone", "everything",

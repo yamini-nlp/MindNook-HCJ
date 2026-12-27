@@ -1,4 +1,4 @@
-        const SUPABASE_URL=window._env.SUPABASE_URL;
+const SUPABASE_URL=window._env.SUPABASE_URL;
         const supabaseClient=window.__sb;
 
         const POS_WORDS=new Set(['happy','happiness','joy','joyful','glad','grateful','gratitude','thankful','love','loved','loving','hopeful','hope','peace','peaceful','calm','content','contented','proud','pride','excited','excitement','inspired','inspiration','motivated','motivation','amazing','wonderful','fantastic','great','good','excellent','beautiful','blessed','cheerful','delight','delighted','energised','energized','enthusiastic','optimistic','pleased','positive','radiant','refreshed','satisfied','uplifted','warm','bright','elated','ecstatic','confident','empowered','fulfilled','lively','playful','serene','sunny','thrilled','victorious','vibrant','alive','appreciative','brave','caring','creative','eager','free','generous','gentle','glowing','graceful','healing','honest','imaginative','kind','light','mindful','nurturing','open','patient','resilient','safe','strong','tender','trusting','whole','wise','fun','laugh','smile','smiling','enjoy','enjoyed','enjoying','celebrate','celebration','achievement','accomplish','accomplished','success','successful','progress','grow','growth','adventure']);
@@ -250,6 +250,7 @@
                 document.getElementById('picker-view').style.display='flex';
             };
 
+            window.addEventListener('mn-session-ending',()=>{if(hasUnsavedProgress)saveDraft();});
             window.addEventListener('beforeunload',(e)=>{
                 if(hasUnsavedProgress&&document.getElementById('editor-view').style.display!=='none'){
                     e.preventDefault();
@@ -355,7 +356,7 @@
                 }
 
                 mnStore.setItem('mindnook_last_entry_content',textContent);
-                mnStore.setItem('mindnook_last_entry_sentiment',analysis.sentiment);
+                mnStore.setItem('mindnook_last_entry_sentiment',analysis.sentiment||'');
                 clearDraft();
 
                 showPostSaveExplanation({

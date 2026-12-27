@@ -50,30 +50,13 @@ Deno.serve(withCors(async (req) => {
 
     const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
-    const deletionResults: Record<string, number> = {};
-
-    async function deleteByUser(table: string) {
-      const { error, count } = await adminClient
-        .from(table)
-        .delete({ count: "exact" })
-        .eq("user_id", userId);
-      if (error) throw new Error(`Failed to delete from ${table}: ${error.message}`);
-      deletionResults[table] = count ?? 0;
-    }
-
-    await deleteByUser("moderation_events");
-    await deleteByUser("explanation_feedback");
-    await deleteByUser("action_feedback");
-    await deleteByUser("escalation_events");
-    await deleteByUser("user_temporal_state");
-    await deleteByUser("user_goals");
-    await deleteByUser("journal_entries");
-    await deleteByUser("user_preferences");
+    const { data: deleted, error: deleteError } = await adminClient.rpc("delete_user_data", { p_user_id: userId });
+    if (deleteError) throw new Error(`Failed to delete user data: ${deleteError.message}`);
 
     return jsonResponse({
       success: true,
       user_id: userId,
-      deleted: deletionResults,
+      deleted,
       account_preserved: true,
       retained: ["user_consent_scopes", "api_rate_limits"],
     });

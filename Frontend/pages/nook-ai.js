@@ -97,10 +97,10 @@ function setEmptySidebar(){
 
 function buildSidebar(entries,totalCount,entryDates){
   const resolvedTotal=typeof totalCount==='number'?totalCount:entries.length;
-  const sentiments=entries.map(e=>e.sentiment||'Neutral');
+  const sentiments=entries.map(e=>e.sentiment).filter(Boolean);
   const posCount=sentiments.filter(s=>s==='Positive').length;
   const negCount=sentiments.filter(s=>s==='Negative').length;
-  const moodPct=Math.round(posCount/entries.length*100);
+  const moodPct=sentiments.length?Math.round(posCount/sentiments.length*100):0;
   const streak=window.MindNookHistory.computeStreak(entryDates||entries);
   const stability=posCount>=negCount?'Stable':'Volatile';
   const avgLex=parseFloat((entries.reduce((a,e)=>a+(parseFloat(e.lexical_diversity)||0),0)/entries.length).toFixed(2));
@@ -228,8 +228,9 @@ const layers=currentLayers?{action:currentLayers.l5.action,style:currentLayers.l
     const res=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':`Bearer ${accessToken}`},
-      body:JSON.stringify({text:msg,mode:'chat',layers,history:priorHistory})
+      body:JSON.stringify({text:msg,mode:'chat',layers,history:priorHistory,entry_id:mnStore.getItem('mindnook_last_entry_id')})
     });
+    if(res.status===429){hideTyping();addMessage('ai','You are sending messages quickly. Please wait a minute and try again.');return;}
     if(!res.ok){const errText=await res.text();console.warn('Edge function error:',res.status,errText);throw new Error('edge_fn_error');}
     const data=await res.json();
     hideTyping();
@@ -240,24 +241,6 @@ handleAcuteRisk({confidence:0.8});
 await replyWithSafety(msg);
 return;
 }
-if(!window.MindNookGuardrail)throw new Error('guardrail_unavailable');
-
-        const guardResult=await window.MindNookGuardrail.checkAndRegenerate(reply,{
-          supabaseUrl:SUPABASE_URL,
-          accessToken,
-          entryId:mnStore.getItem('mindnook_last_entry_id'),
-          regenerate:async()=>{
-            const retryRes=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
-              method:'POST',
-              headers:{'Content-Type':'application/json','Authorization':`Bearer ${accessToken}`},
-              body:JSON.stringify({text:msg,mode:'chat',layers,corrective:true,history:priorHistory})
-            });
-            if(!retryRes.ok)throw new Error('guardrail_retry_failed');
-            const retryData=await retryRes.json();
-            return retryData.reply||retryData.response||retryData.message||retryData.content||retryData.text||reply;
-          }
-        });
-        reply=guardResult.finalReply;
     addMessage('ai',reply);
     conversationHistory.push({role:'assistant',content:reply});
     if(window.MindNookExplanation){

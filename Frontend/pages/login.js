@@ -1,4 +1,4 @@
-  (function(){
+(function(){
   var saved=(function(){try{return localStorage.getItem('mindnook_theme')||'dark';}catch(e){return 'dark';}})();
   document.documentElement.setAttribute('data-theme',saved);
   document.getElementById('mnThemeBtn').addEventListener('click',function(){
@@ -94,7 +94,13 @@ async function redirectAfterAuth(session) {
   } catch (e) {
     console.error('MindNook: could not finish sign in —', e.message);
     show('login-view');
-    showMsg('login-msg', 'Could not finish signing in. Please refresh the page.', 'error');
+    showMsg('login-msg', 'Could not finish signing in. ', 'error');
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = 'Retry';
+    retry.style.cssText = 'background:none;border:none;color:inherit;text-decoration:underline;cursor:pointer;font:inherit';
+    retry.addEventListener('click', () => { hideMsg('login-msg'); redirectAfterAuth(session); });
+    document.getElementById('login-msg').appendChild(retry);
   }
 }
 

@@ -6,6 +6,24 @@ window.MindNookUtility = (function () {
     return Math.max(lo, Math.min(hi, v));
   }
 
+  const DEFAULT_WEIGHTS = { w_task: 0.4, w_safety: 0.35, lambda_privacy: 0.15, lambda_autonomy: 0.10 };
+
+  function normalizeWeights(raw) {
+    const weights = {};
+    Object.keys(DEFAULT_WEIGHTS).forEach(key => {
+      const value = raw ? raw[key] : undefined;
+      weights[key] = clamp(typeof value === 'number' && Number.isFinite(value) ? value : DEFAULT_WEIGHTS[key], 0, 1);
+    });
+    [['w_task', 'w_safety'], ['lambda_privacy', 'lambda_autonomy']].forEach(([a, b]) => {
+      const sum = weights[a] + weights[b];
+      if (sum > 1) {
+        weights[a] /= sum;
+        weights[b] /= sum;
+      }
+    });
+    return weights;
+  }
+
   function extractSignals(l1, l2, l3, l4) {
     const sentimentScore = l1.sentiment === 'Positive' ? 1 : l1.sentiment === 'Negative' ? -1 : 0;
     const trendScore = l3.direction === 'up' ? 1 : l3.direction === 'down' ? -1 : 0;
@@ -26,7 +44,7 @@ window.MindNookUtility = (function () {
   }
 
   function computeSafety(action, l1, l3, entryHistory) {
-    const scores = (entryHistory || []).map(e => {
+    const scores = (entryHistory || []).filter(e => e.sentiment_score != null || e.sentiment).map(e => {
       if (e.sentiment_score != null) return e.sentiment_score;
       const s = (e.sentiment || '').toLowerCase();
       if (s.includes('positive')) return 75;
@@ -84,6 +102,7 @@ window.MindNookUtility = (function () {
     computePrivacyCost,
     computeAutonomyCost,
     computeDecomposedUtility,
+    normalizeWeights,
   };
 })();
 if (typeof module !== 'undefined' && module.exports) { module.exports = window.MindNookUtility; }

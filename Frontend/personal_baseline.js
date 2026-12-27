@@ -28,16 +28,18 @@ window.MindNookBaseline = (function () {
       window.MindNookConsentScopes = { ...DEFAULT_CONSENT_SCOPES };
       return window.MindNookConsentScopes;
     }
+    const denied = Object.fromEntries(Object.keys(DEFAULT_CONSENT_SCOPES).map(key => [key, false]));
     try {
       const { data, error } = await supabaseClient
         .from('user_consent_scopes')
         .select('sentiment,pragmatic,temporal,goal_inference,ai_full_history')
         .eq('user_id', userId)
         .maybeSingle();
-      window.MindNookConsentScopes = (!error && data) ? getConsentScopes(data) : { ...DEFAULT_CONSENT_SCOPES };
+      if (error) throw error;
+      window.MindNookConsentScopes = data ? getConsentScopes(data) : { ...DEFAULT_CONSENT_SCOPES };
     } catch (e) {
-      console.warn('Could not load consent scopes, defaulting to all-on:', e);
-      window.MindNookConsentScopes = { ...DEFAULT_CONSENT_SCOPES };
+      console.warn('Could not load consent scopes, defaulting to all-off:', e);
+      window.MindNookConsentScopes = denied;
     }
     return window.MindNookConsentScopes;
   }
@@ -47,7 +49,7 @@ window.MindNookBaseline = (function () {
     if (!scopes.pragmatic) {
       return { disabled: true, dominant: 'neutral', distribution: { assertion: 0, expression: 0, helpSeeking: 0, question: 0, request: 0 } };
     }
-    const sentences = text.split(/[.!?]+/).filter(s => s.trim().length > 4);
+    const sentences = text.split(/(?<=[.!?])\s+/).filter(s => s.trim().length > 4);
     let questionCount = 0, helpCount = 0, assertCount = 0, expressCount = 0, requestCount = 0;
     const helpPhrases = ['i need', 'i want', 'help me', 'how do i', 'what should', 'i wish', 'i hope', 'please', 'can i', 'should i'];
     const expressPhrases = ['i feel', 'i felt', 'i am feeling', 'i was feeling', "i'm", "i've been", 'i was', 'i am', 'makes me', 'i love', 'i hate', 'i miss', 'i fear', 'i enjoy'];
@@ -69,8 +71,8 @@ window.MindNookBaseline = (function () {
     const total = sentences.length || 1;
     const dominant = [
       { type: 'request', count: requestCount },
-      { type: 'question', count: questionCount },
       { type: 'help-seeking', count: helpCount },
+      { type: 'question', count: questionCount },
       { type: 'expression', count: expressCount },
       { type: 'assertion', count: assertCount },
     ].sort((a, b) => b.count - a.count)[0].type;
@@ -102,6 +104,10 @@ window.MindNookBaseline = (function () {
     return 50;
   }
 
+  function hasMood(e) {
+    return !!e && (e.sentiment_score != null || !!e.sentiment);
+  }
+
   function computeOLSSlope(arr) {
     const n = arr.length;
     if (n < 2) return 0;
@@ -117,8 +123,9 @@ window.MindNookBaseline = (function () {
     return arr.reduce((acc, s) => acc + (s - mean) ** 2, 0) / arr.length;
   }
 
-  function classifyTemporalTrendFallback(entries) {
-    if (!entries || entries.length < 3) return { label: 'insufficient data', direction: 'neutral', slope: 0, variance: 0, scores: [], method: 'multi-window-regression' };
+  function classifyTemporalTrendFallback(allEntries) {
+    const entries = (allEntries || []).filter(hasMood);
+    if (entries.length < 3) return { label: 'insufficient data', direction: 'neutral', slope: 0, variance: 0, scores: [], method: 'multi-window-regression' };
     const scores = entries.slice(0, 20).reverse().map(e => computeNumericSentimentScore(e));
     const slope = computeOLSSlope(scores);
     const variance = computeVariance(scores);
@@ -172,8 +179,7 @@ window.MindNookBaseline = (function () {
 
   function pickLowConfidenceGoal(typedGoals) {
     if (!Array.isArray(typedGoals) || !typedGoals.length) return null;
-    const tauGoal = getTauGoal();
-    const pending = typedGoals.filter(g => g && g.status === 'pending_confirmation' && g.confidence != null && g.confidence < tauGoal);
+    const pending = typedGoals.filter(g => g && g.status === 'pending_confirmation' && g.confidence != null);
     if (!pending.length) return null;
     const lowest = pending.reduce((a, b) => (b.confidence < a.confidence ? b : a));
     return { id: lowest.id, text: lowest.text, confidence: lowest.confidence };
@@ -267,8 +273,9 @@ window.MindNookBaseline = (function () {
   }
 
   function computeBaselineDelta(currentAnalysis, entries) {
-    if (!entries || entries.length < 3) return null;
-    const recentEntries = entries.slice(1, 6);
+    const priorEntries = (entries || []).slice(1);
+    if (priorEntries.length < 3) return null;
+    const recentEntries = priorEntries.slice(0, 5);
     const avgWords = recentEntries.reduce((a, e) => a + (e.word_count || 0), 0) / recentEntries.length;
     const avgLex = recentEntries.reduce((a, e) => a + (parseFloat(e.lexical_diversity) || 0), 0) / recentEntries.length;
     const avgRead = recentEntries.reduce((a, e) => a + (parseInt(e.readability) || 50), 0) / recentEntries.length;
@@ -281,8 +288,9 @@ window.MindNookBaseline = (function () {
   }
 
   function computeSentimentBaseline(entries) {
-    if (!entries || entries.length < 3) return null;
-    const scores = entries.map(e => computeNumericSentimentScore(e));
+    const priorEntries = (entries || []).slice(1).filter(hasMood);
+    if (priorEntries.length < 3) return null;
+    const scores = priorEntries.map(e => computeNumericSentimentScore(e));
     const muUser = scores.reduce((a, b) => a + b, 0) / scores.length;
     const variance = scores.reduce((acc, s) => acc + (s - muUser) ** 2, 0) / scores.length;
     return {
@@ -323,15 +331,18 @@ window.MindNookBaseline = (function () {
     const effectiveL2 = scopes.pragmatic ? l2 : { dominant: 'neutral', distribution: {}, disabled: true };
     const effectiveL3 = scopes.temporal ? l3 : { direction: 'neutral', label: 'disabled', slope: 0, disabled: true };
     const effectiveL4 = scopes.goal_inference ? l4 : { score: null, label: 'Goal inference disabled', disabled: true };
-    const weights = {
+    const utilityModule = window.MindNookUtility;
+    const rawWeights = {
       w_task: userPreferences?.w_task ?? 0.4,
       w_safety: userPreferences?.w_safety ?? 0.35,
       lambda_privacy: userPreferences?.lambda_privacy ?? 0.15,
       lambda_autonomy: userPreferences?.lambda_autonomy ?? 0.10,
     };
+    const weights = utilityModule ? utilityModule.normalizeWeights(rawWeights) : rawWeights;
     const Cfp = userPreferences?.cfp_weight ?? parseFloat(store().getItem('mindnook_cfp') || '0.4');
     const Cfn = userPreferences?.cfn_weight ?? parseFloat(store().getItem('mindnook_cfn') || '0.6');
-    const tau = Cfp / (Cfp + Cfn);
+    const bound = value => Math.max(0.1, Math.min(0.9, value));
+    const tau = bound(Cfp) / (bound(Cfp) + bound(Cfn));
     const autonomyPreference = userPreferences?.autonomy_preference ?? parseFloat(store().getItem('mindnook_autonomy_pref') || '0.5');
     const sentimentScore = effectiveL1.sentiment === 'Positive' ? 1 : effectiveL1.sentiment === 'Negative' ? -1 : 0;
     const trendScore = effectiveL3.direction === 'up' ? 1 : effectiveL3.direction === 'down' ? -1 : 0;
@@ -339,7 +350,6 @@ window.MindNookBaseline = (function () {
     const pIntervention = Math.max(0, Math.min(1, 0.5 - (sentimentScore * 0.3) - (trendScore * 0.2) - (goalScore * 0.1)));
     const shouldIntervene = pIntervention > tau;
     const z = { l1: effectiveL1, l2: effectiveL2, l3: effectiveL3, l4: effectiveL4, entryHistory, inferenceDepth: 0, autonomyPreference };
-    const utilityModule = window.MindNookUtility;
     const actions = utilityModule ? utilityModule.ACTIONS : ['affirm', 'encourage', 'reflect', 'support', 'intervene'];
     const results = actions.map(action => ({
       action,
@@ -543,6 +553,7 @@ window.MindNookBaseline = (function () {
     computePersonalBaselineDelta,
     computePopulationDelta,
     computeNumericSentimentScore,
+    hasMood,
     detectHyperbole,
     isTraumaProcessingGoal,
     contextCollapseGuard,

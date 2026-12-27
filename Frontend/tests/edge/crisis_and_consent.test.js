@@ -47,7 +47,7 @@ describe('consent', () => {
     const client = fakeSupabase({ rpc: allowed, tables: { user_consent_scopes: [{ sentiment: false }] } });
     const handler = await loadFunction('analyze-journal', client);
     const body = await (await handler(post({ mode: 'analyze', text: 'A sad day.' }))).json();
-    expect(body).toMatchObject({ sentiment: 'Neutral', sentimentScore: null, emotionWords: [] });
+    expect(body).toMatchObject({ sentiment: null, sentimentScore: null, emotionWords: [] });
   });
 
   it('does not read history for insights without full-history consent', async () => {

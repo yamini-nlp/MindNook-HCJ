@@ -78,3 +78,16 @@ export function groqPayload(model: string, messages: unknown[], maxTokens: numbe
     ...(json ? { response_format: { type: "json_object" } } : {}),
   };
 }
+
+const PAGE_SIZE = 1000;
+
+export async function fetchAllRows(build: (from: number, to: number) => any, max = Infinity): Promise<{ data: any[]; error: any }> {
+  const rows: any[] = [];
+  while (rows.length < max) {
+    const { data, error } = await build(rows.length, Math.min(rows.length + PAGE_SIZE, max) - 1);
+    if (error) return { data: rows, error };
+    if (!data?.length) break;
+    rows.push(...data);
+  }
+  return { data: rows, error: null };
+}

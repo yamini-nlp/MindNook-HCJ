@@ -35,11 +35,12 @@
       var key = scopedKey(name);
       if (key) localStorage.removeItem(key);
     },
-    clearUser: function () {
+    clearUser: function (keep) {
       var prefix = scopedKey('');
       if (!prefix) return;
+      var kept = (keep || []).map(function (name) { return prefix + name; });
       Object.keys(localStorage)
-        .filter(function (key) { return key.indexOf(prefix) === 0; })
+        .filter(function (key) { return key.indexOf(prefix) === 0 && kept.indexOf(key) === -1; })
         .forEach(function (key) { localStorage.removeItem(key); });
     }
   };
@@ -53,6 +54,20 @@
       'mindnook_autonomy_pref', 'mindnook_tau_goal', 'mindnook_last_seen_adjustment'
     ].forEach(function (name) { localStorage.removeItem(name); });
   } catch (e) {}
+
+  var DRAFT_KEYS = ['mindnook_canvas_draft', 'mindnook_canvas_name', 'mindnook_canvas_id'];
+  var SIGNOUT_FLAG = 'mn_explicit_signout';
+
+  function signedOutOnPurpose() {
+    var user = window.__user;
+    if (!user) return false;
+    try {
+      var flag = JSON.parse(localStorage.getItem(SIGNOUT_FLAG) || 'null');
+      return !!flag && flag.id === user.id && Date.now() - flag.at < 60000;
+    } catch (e) {
+      return false;
+    }
+  }
 
   var PUBLIC_PAGES = ['login.html', 'index.html', ''];
 
@@ -138,17 +153,28 @@
 
       sb.from('user_preferences').select('user_id').eq('user_id', session.user.id).maybeSingle()
         .then(function (res) {
+          if (res.error) {
+            window.location.href = 'login.html';
+            return;
+          }
           window.location.href = res.data ? 'dashboard.html' : 'onboarding.html';
         })
         .catch(function () {
-          window.location.href = 'onboarding.html';
+          window.location.href = 'login.html';
         });
       return;
     }
 
     if (event === 'SIGNED_OUT') {
+      try {
+        if (signedOutOnPurpose()) {
+          window.mnStore.clearUser();
+        } else {
+          window.dispatchEvent(new Event('mn-session-ending'));
+          window.mnStore.clearUser(DRAFT_KEYS);
+        }
+      } catch (e) {}
       clearSession();
-      try { localStorage.clear(); } catch (e) {}
       if (!isPublicPage()) {
         sendToLogin();
         return;
@@ -192,8 +218,13 @@
   });
 
   window.signOut = function () {
+    try {
+      if (window.__user) {
+        localStorage.setItem(SIGNOUT_FLAG, JSON.stringify({ id: window.__user.id, at: Date.now() }));
+        window.mnStore.clearUser();
+      }
+    } catch (e) {}
     return sb.auth.signOut().then(function () {
-      try { localStorage.clear(); } catch (e) {}
       window.location.href = 'login.html';
     });
   };

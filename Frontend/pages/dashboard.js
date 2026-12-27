@@ -12,7 +12,7 @@ function themeVar(name){return getComputedStyle(document.documentElement).getPro
 document.addEventListener('mindnook:themechange',function(){
   if(!allEntries.length)return;
   const activeTab=document.querySelector('.ttab.active');
-  const{data,labels}=(activeTab&&activeTab.getAttribute('onclick')&&activeTab.getAttribute('onclick').includes('month'))?buildMonthData(allEntries):buildWeekData(allEntries);
+  const{data,labels}=(activeTab&&activeTab.dataset.onclick==='dashboard-2')?buildMonthData(allEntries):buildWeekData(allEntries);
   drawChart(data,labels);
   drawBaselineComparisonChart(allEntries,window.MindNookBaseline?window.MindNookBaseline.computeSentimentBaseline(allEntries):null);
 });
@@ -77,7 +77,8 @@ function drawBaselineComparisonChart(entries,sentimentBaseline){
   cvs.width=cvs.offsetWidth||400;cvs.height=cvs.offsetHeight||170;
   const cx=cvs.getContext('2d');const w=cvs.width,h=cvs.height,pad=22;
   cx.clearRect(0,0,w,h);
-  if(!entries||entries.length<3){cx.fillStyle=themeVar('--chart-tick');cx.font='300 11px DM Sans';cx.textAlign='center';cx.fillText('Personal baseline needs at least 3 entries — showing population reference only',w/2,h/2);return;}
+  entries=(entries||[]).filter(e=>window.MindNookBaseline.hasMood(e));
+  if(entries.length<3){cx.fillStyle=themeVar('--chart-tick');cx.font='300 11px DM Sans';cx.textAlign='center';cx.fillText('Personal baseline needs at least 3 entries — showing population reference only',w/2,h/2);return;}
   const constants=window.MindNookBaselineConstants;
   const pop=(constants&&constants.POPULATION_BASELINE)||{mean:50,stdDev:15};
   const scores=entries.slice(0,20).reverse().map(e=>window.MindNookBaseline.computeNumericSentimentScore(e));
@@ -121,7 +122,7 @@ function buildWeekData(entries){
   for(let i=6;i>=0;i--){
     const d=new Date();d.setDate(d.getDate()-i);
     const ds=d.toDateString();
-    const de=entries.filter(e=>new Date(e.created_at).toDateString()===ds);
+    const de=entries.filter(e=>e.sentiment&&new Date(e.created_at).toDateString()===ds);
     data.push(de.length?Math.round(de.reduce((a,e)=>a+sentimentScore(e.sentiment),0)/de.length):null);
     labels.push(['Su','Mo','Tu','We','Th','Fr','Sa'][d.getDay()]);
   }
@@ -134,7 +135,7 @@ function buildMonthData(entries){
   for(let i=3;i>=0;i--){
     const start=new Date(tomorrow);start.setDate(start.getDate()-(i+1)*7);
     const end=new Date(tomorrow);end.setDate(end.getDate()-i*7);
-    const inWindow=entries.filter(e=>{const d=new Date(e.created_at);return d>=start&&d<end;});
+    const inWindow=entries.filter(e=>{const d=new Date(e.created_at);return !!e.sentiment&&d>=start&&d<end;});
     data.push(inWindow.length?Math.round(inWindow.reduce((a,e)=>a+sentimentScore(e.sentiment),0)/inWindow.length):null);
     labels.push('W'+(4-i));
   }
@@ -152,10 +153,11 @@ function computeConsistency(entries){
 }
 
 function renderMoodBars(entries){
+  entries=entries.filter(e=>e.sentiment);
   const total=entries.length||1;
   const pos=entries.filter(e=>e.sentiment&&e.sentiment.toLowerCase().match(/positive/)).length;
   const neg=entries.filter(e=>e.sentiment&&e.sentiment.toLowerCase().match(/negative/)).length;
-  const neu=total-pos-neg;
+  const neu=entries.length-pos-neg;
   const pp=Math.round(pos/total*100),np=Math.round(neg/total*100),nep=Math.round(neu/total*100);
   setTimeout(()=>{
     document.getElementById('mb-pos').style.width=pp+'%';document.getElementById('mb-pos-pct').textContent=pp+'%';
@@ -349,7 +351,7 @@ async function initDashboard(){
   allEntries.forEach(e=>{if(e.sentiment){const k=e.sentiment.toLowerCase().trim();moodCounts[k]=(moodCounts[k]||0)+1;}});
   const dominantMoodEntry=Object.entries(moodCounts).sort((a,b)=>b[1]-a[1])[0];
   const dominantMoodLabel=dominantMoodEntry?capitalize(dominantMoodEntry[0]):'Mixed';
-  const dominantMoodPct=dominantMoodEntry?Math.round(dominantMoodEntry[1]/total*100):0;
+  const dominantMoodPct=dominantMoodEntry?Math.round(dominantMoodEntry[1]/allEntries.filter(e=>e.sentiment).length*100):0;
   const thisWeek=allEntries.filter(e=>new Date(e.created_at)>=new Date(Date.now()-7*86400000));
   const lastWeek=allEntries.filter(e=>{const d=new Date(e.created_at);return d>=new Date(Date.now()-14*86400000)&&d<new Date(Date.now()-7*86400000);});
   const weekWordAvg=thisWeek.length?Math.round(thisWeek.reduce((a,e)=>a+(e.word_count||0),0)/thisWeek.length):0;
@@ -399,11 +401,12 @@ async function initDashboard(){
     }
   }
   drawBaselineComparisonChart(allEntries,window.MindNookBaseline?window.MindNookBaseline.computeSentimentBaseline(allEntries):null);
-  {
-    const latestScore=window.MindNookBaseline?window.MindNookBaseline.computeNumericSentimentScore(allEntries[0]):50;
-    const sentimentBaseline=allEntries.length>=3&&window.MindNookBaseline?window.MindNookBaseline.computeSentimentBaseline(allEntries):null;
-    const personalDelta=sentimentBaseline&&window.MindNookBaseline?window.MindNookBaseline.computePersonalBaselineDelta(latestScore,sentimentBaseline):null;
-    const populationDelta=window.MindNookBaseline?window.MindNookBaseline.computePopulationDelta(latestScore):{delta:0,zScore:0,populationMean:50};
+  const latestRated=window.MindNookBaseline?allEntries.find(e=>window.MindNookBaseline.hasMood(e)):null;
+  if(latestRated){
+    const latestScore=window.MindNookBaseline.computeNumericSentimentScore(latestRated);
+    const sentimentBaseline=window.MindNookBaseline.computeSentimentBaseline(allEntries.filter(e=>window.MindNookBaseline.hasMood(e)));
+    const personalDelta=sentimentBaseline?window.MindNookBaseline.computePersonalBaselineDelta(latestScore,sentimentBaseline):null;
+    const populationDelta=window.MindNookBaseline.computePopulationDelta(latestScore);
     injectBaselineComparisonStrip(latestScore,sentimentBaseline,personalDelta,populationDelta);
   }
   const features=await window.mnGetFeatures();

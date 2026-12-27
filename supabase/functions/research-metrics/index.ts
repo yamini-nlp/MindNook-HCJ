@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
-import { enforceRateLimit, withCors } from "../_shared/common.ts";
+import { enforceRateLimit, fetchAllRows, withCors } from "../_shared/common.ts";
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -34,46 +34,67 @@ Deno.serve(withCors(async (req) => {
     const limited = await enforceRateLimit(userClient, "research-metrics");
     if (limited) return limited;
 
-    let fromDate: string | null = null;
-    let toDate: string | null = null;
+    let body: any = null;
     try {
-      const body = await req.json();
-      if (body && typeof body.from === "string") fromDate = body.from;
-      if (body && typeof body.to === "string") toDate = body.to;
+      body = await req.json();
     } catch (_e) {
-      fromDate = null;
-      toDate = null;
+      body = null;
     }
-    const rangeEnd = toDate ? new Date(toDate) : new Date();
-    const rangeStart = fromDate ? new Date(fromDate) : new Date(rangeEnd.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const parseDate = (value: unknown) => {
+      if (value === undefined || value === null || value === "") return null;
+      const date = typeof value === "string" ? new Date(value) : new Date(NaN);
+      return Number.isNaN(date.getTime()) ? undefined : date;
+    };
+    const from = parseDate(body?.from);
+    const to = parseDate(body?.to);
+    if (from === undefined || to === undefined) return jsonResponse({ error: "Invalid date" }, 400);
+    const rangeEnd = to ?? new Date();
+    const rangeStart = from ?? new Date(rangeEnd.getTime() - 30 * 24 * 60 * 60 * 1000);
+    if (Number.isNaN(rangeStart.getTime()) || rangeStart > rangeEnd) return jsonResponse({ error: "Invalid date range" }, 400);
     const lookaheadEnd = new Date(rangeEnd.getTime() + 48 * 60 * 60 * 1000);
 
     const [entriesRes, actionFeedbackRes, explanationFeedbackRes, escalationRes] = await Promise.all([
-      userClient
-        .from("journal_entries")
-        .select("id,created_at,layer5_action")
-        .eq("user_id", userId)
-        .gte("created_at", rangeStart.toISOString())
-        .lte("created_at", rangeEnd.toISOString()),
-      userClient
-        .from("action_feedback")
-        .select("entry_id,action,rating,created_at")
-        .eq("user_id", userId)
-        .gte("created_at", rangeStart.toISOString())
-        .lte("created_at", rangeEnd.toISOString()),
-      userClient
-        .from("explanation_feedback")
-        .select("entry_id,disagreed_layer,created_at")
-        .eq("user_id", userId)
-        .gte("created_at", rangeStart.toISOString())
-        .lte("created_at", rangeEnd.toISOString()),
-      userClient
-        .from("escalation_events")
-        .select("type,created_at")
-        .eq("user_id", userId)
-        .eq("type", "acute")
-        .gte("created_at", rangeStart.toISOString())
-        .lte("created_at", lookaheadEnd.toISOString()),
+      fetchAllRows((start, end) =>
+        userClient
+          .from("journal_entries")
+          .select("id,created_at,layer5_action")
+          .eq("user_id", userId)
+          .gte("created_at", rangeStart.toISOString())
+          .lte("created_at", rangeEnd.toISOString())
+          .order("id", { ascending: true })
+          .range(start, end)
+      ),
+      fetchAllRows((start, end) =>
+        userClient
+          .from("action_feedback")
+          .select("entry_id,action,rating,created_at")
+          .eq("user_id", userId)
+          .gte("created_at", rangeStart.toISOString())
+          .lte("created_at", rangeEnd.toISOString())
+          .order("id", { ascending: true })
+          .range(start, end)
+      ),
+      fetchAllRows((start, end) =>
+        userClient
+          .from("explanation_feedback")
+          .select("entry_id,disagreed_layer,created_at")
+          .eq("user_id", userId)
+          .gte("created_at", rangeStart.toISOString())
+          .lte("created_at", rangeEnd.toISOString())
+          .order("id", { ascending: true })
+          .range(start, end)
+      ),
+      fetchAllRows((start, end) =>
+        userClient
+          .from("escalation_events")
+          .select("type,created_at")
+          .eq("user_id", userId)
+          .eq("type", "acute")
+          .gte("created_at", rangeStart.toISOString())
+          .lte("created_at", lookaheadEnd.toISOString())
+          .order("id", { ascending: true })
+          .range(start, end)
+      ),
     ]);
 
     const firstError = [entriesRes, actionFeedbackRes, explanationFeedbackRes, escalationRes].find((r) => r.error);
