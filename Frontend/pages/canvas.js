@@ -1,21 +1,13 @@
 const SUPABASE_URL=window._env.SUPABASE_URL;
         const supabaseClient=window.__sb;
 
-        const POS_WORDS=new Set(['happy','happiness','joy','joyful','glad','grateful','gratitude','thankful','love','loved','loving','hopeful','hope','peace','peaceful','calm','content','contented','proud','pride','excited','excitement','inspired','inspiration','motivated','motivation','amazing','wonderful','fantastic','great','good','excellent','beautiful','blessed','cheerful','delight','delighted','energised','energized','enthusiastic','optimistic','pleased','positive','radiant','refreshed','satisfied','uplifted','warm','bright','elated','ecstatic','confident','empowered','fulfilled','lively','playful','serene','sunny','thrilled','victorious','vibrant','alive','appreciative','brave','caring','creative','eager','free','generous','gentle','glowing','graceful','healing','honest','imaginative','kind','light','mindful','nurturing','open','patient','resilient','safe','strong','tender','trusting','whole','wise','fun','laugh','smile','smiling','enjoy','enjoyed','enjoying','celebrate','celebration','achievement','accomplish','accomplished','success','successful','progress','grow','growth','adventure']);
-        const NEG_WORDS=new Set(['sad','sadness','angry','anger','tired','tiredness','stress','stressed','worry','worried','fear','fearful','lonely','loneliness','hurt','pain','painful','lost','dark','difficult','struggle','struggling','hopeless','anxious','anxiety','frustrated','frustration','overwhelmed','exhausted','exhaustion','upset','depressed','depression','nervous','scared','terrible','awful','horrible','miserable','disappointed','disappointment','annoyed','confused','helpless','weak','broken','cry','crying','tears','grief','grieving','regret','regretful','shame','ashamed','guilt','guilty','hate','hatred','bored','boredom','burned','burnout','chaos','chaotic','cruel','defeated','desperate','doubt','dread','dull','empty','fail','failure','gloomy','heavy','hollow','ignored','insecure','irritated','jealous','meaningless','numb','panicked','paralysed','paralyzed','powerless','rejection','resentment','restless','shattered','sorrow','stuck','suffering','tense','tension','tragic','trapped','troubled','uncertain','uncomfortable','unfair','unhappy','unloved','unworthy','useless','vulnerable','worthless','wrong','mistake','mistakes','hard','bad','worse','worst','never','cannot','alone','miss','missing']);
-
         function localAnalysis(text){
             const words=text.trim().split(/\s+/).filter(w=>w.length>0);
             const sentences=text.split(/[.!?]+/).filter(s=>s.trim().length>3);
             const uniqueSet=new Set(words.map(w=>w.toLowerCase().replace(/[^a-z]/g,'')));
-            let posCount=0,negCount=0;
-            const emotionWords=[];
-            words.forEach(w=>{
-                const clean=w.toLowerCase().replace(/[^a-z]/g,'');
-                const forms=[clean,clean.replace(/ing$/,''),clean.replace(/ed$/,''),clean.replace(/ly$/,''),clean.replace(/ness$/,''),clean.replace(/s$/,'')];
-                if(forms.some(f=>POS_WORDS.has(f))){posCount++;emotionWords.push(clean);}
-                else if(forms.some(f=>NEG_WORDS.has(f))){negCount++;emotionWords.push(clean);}
-            });
+            const tone=window.MindNookSentiment.countTone(text);
+            const posCount=tone.pos,negCount=tone.neg;
+            const emotionWords=[...tone.posFound,...tone.negFound];
             let sentiment='Neutral';
             if(posCount>negCount*1.4)sentiment='Positive';
             else if(negCount>posCount*1.2)sentiment='Negative';
@@ -319,7 +311,7 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
                         user_id:session.user.id,
                         metadata:window.MindNookHistory.buildEntryMetadata({mode:'journal',wordCount:analysis.wordCount||0}),
                         content:htmlContent,
-                        layer_enrichment_status:'pending',
+                        layer_enrichment_status:window.MindNookEntryLayers.canEnrich(consent)?'pending':'skipped',
                         created_at:new Date().toISOString()
                     };
                     const{data,error}=await supabaseClient.from('journal_entries').insert([insertPayload]).select();
@@ -328,7 +320,9 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
                         savedEntryId=data[0].id;
                         mnStore.setItem('mindnook_last_entry_id',savedEntryId);
                         try{
-                            const enriched=await window.MindNookEntryLayers.enrich({supabaseUrl:SUPABASE_URL,accessToken:session.access_token,text:textContent,analysis,temporalTrend,entryId:savedEntryId,consent});
+                            const outcome=await window.MindNookEntryLayers.enrichAndTrack({supabaseClient,userId:session.user.id,supabaseUrl:SUPABASE_URL,accessToken:session.access_token,text:textContent,analysis,temporalTrend,entryId:savedEntryId,consent});
+                            const enriched=outcome?.data;
+                            if(outcome&&!outcome.succeeded)showToast('Deeper analysis did not finish. You can retry it from History.',{warn:true,duration:6000});
                             if(enriched){
                                 if(enriched.pragmatic){pragmatic=enriched.pragmatic;analysis.pragmatic=enriched.pragmatic;}
                                 if(enriched.goal?.label){goalAlignment=enriched.goal;analysis.goalAlignment=enriched.goal;}
@@ -386,7 +380,7 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
                     entryId:ctx.entryId
                 });
             }
-            if(patternPending&&window.MindNookCrisisBanner){window.MindNookCrisisBanner.renderPatternCard('explain-panel-container',()=>{});patternPending=false;}
+            if(patternPending&&window.MindNookCrisisBanner){window.MindNookCrisisBanner.renderPatternCard('explain-panel-container');patternPending=false;}
             document.getElementById('explain-continue-btn').onclick=()=>{
                 window.location.href='sentiment.html';
             };
