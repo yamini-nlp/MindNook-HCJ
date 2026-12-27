@@ -1,14 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
-import { enforceRateLimit, withCors } from "../_shared/common.ts";
+import { enforceRateLimit, jsonResponse, withCors } from "../_shared/common.ts";
 
 const CONFIRMATION_PHRASE = "DELETE MY DATA";
-
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
 
 Deno.serve(withCors(async (req) => {
   try {
