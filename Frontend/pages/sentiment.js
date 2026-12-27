@@ -214,7 +214,7 @@ async function init(){
                 if(dbEntry.layer2_pragmatic)a.pragmatic=dbEntry.layer2_pragmatic;
                 if(dbEntry.layer4_goal)a.goalAlignment=window.MindNookBaseline?window.MindNookBaseline.normalizeGoalAlignment(dbEntry.layer4_goal):dbEntry.layer4_goal;
                 if(dbEntry.layer5_action)a.utilityScore=dbEntry.layer5_action;
-                if(dbEntry.layer5_breakdown)a.utilityScoreBreakdown=dbEntry.layer5_breakdown;
+                if(dbEntry.layer5_action?.breakdown)a.utilityScoreBreakdown=dbEntry.layer5_action.breakdown;
                 if(dbEntry.layer3_temporal)a.temporalTrend=dbEntry.layer3_temporal;
                 a.sentiment=dbEntry.sentiment;
                 if(dbEntry.word_count)a.wordCount=dbEntry.word_count;
