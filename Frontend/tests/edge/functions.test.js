@@ -39,6 +39,12 @@ describe('preference-learning', () => {
     expect(json.reason).toBe('insufficient_feedback');
   });
 
+  it('counts a thumbs-down on encourage as under-intervention', async () => {
+    const { json } = await run({ action_feedback: feedback('down', 'encourage') });
+    expect(json.adjusted).toBe(true);
+    expect(json.new_weights.cfn_weight).toBeGreaterThan(0.6);
+  });
+
   it('does not adjust after positive feedback', async () => {
     const { json } = await run({ action_feedback: [{ rating: 'up', action: 'support' }, ...feedback('down')] });
     expect(json.reason).toBe('no_new_complaint');
@@ -105,6 +111,15 @@ describe('research-metrics', () => {
 });
 
 describe('pragmatic-analysis', () => {
+  it('returns 429 without calling the model when rate limited', async () => {
+    const { createHandler } = await import('../../../supabase/functions/pragmatic-analysis/handler.ts');
+    const groqFetch = vi.fn();
+    const client = fakeSupabase({ rpc: { consume_rate_limit: { data: false, error: null } } });
+    const handler = createHandler({ env: { get: () => 'key' }, createSupabaseClient: () => client, groqFetch });
+    expect((await handler(post({ type: 'combined', content: 'hello' }))).status).toBe(429);
+    expect(groqFetch).not.toHaveBeenCalled();
+  });
+
   it.each(['pragmatic', 'goal'])('rejects the removed %s request type', async (type) => {
     const { createHandler } = await import('../../../supabase/functions/pragmatic-analysis/handler.ts');
     const groqFetch = vi.fn();
