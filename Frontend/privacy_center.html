@@ -128,10 +128,11 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
 
   <div class="pcard">
     <h2>Export your data</h2>
-    <p class="pcard-sub">Download a PDF report of your journal entries, goals, preferences, and every layer of analysis MindNook has generated for you.</p>
-    <button class="pbtn filled" id="exportBtn" data-onclick="privacy_center-1">Download my data (PDF)</button>
+    <p class="pcard-sub">Download a readable PDF summary, or a JSON file with every stored field, including the full analysis for each entry. Use JSON if you write in a non-Latin script, because the PDF cannot display it reliably.</p>
+    <button class="pbtn filled" id="exportBtn" data-onclick="privacy_center-1">Download summary (PDF)</button>
+    <button class="pbtn" id="exportJsonBtn">Download all data (JSON)</button>
     <div class="status-line" id="exportStatus"></div>
-    <p class="export-summary">The report is built in your browser and saved straight to this device.</p>
+    <p class="export-summary">Files are built in your browser and saved straight to this device.</p>
   </div>
 
   <div class="pcard">
@@ -142,7 +143,7 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
 
   <div class="pcard">
     <h2>Delete my data</h2>
-    <p class="pcard-sub">Permanently deletes your journal entries, goals, preferences (including initial emotions and stress level), feedback, trend data, and safety and moderation records, and clears MindNook data saved in this browser. We keep your account, your privacy consent choices (so features you turned off stay off), and short-lived request counters used to prevent abuse. Data cached on your other devices stays there until you sign out on them.</p>
+    <p class="pcard-sub">Permanently deletes your journal entries, goals, preferences (including initial emotions and stress level), feedback, and safety and moderation records, and clears MindNook data saved in this browser. We keep your account, your privacy consent choices (so features you turned off stay off), and short-lived request counters used to prevent abuse. Data cached on your other devices stays there until you sign out on them.</p>
     <button class="pbtn danger" id="deleteOpenBtn" data-onclick="privacy_center-2">Delete my journal data</button>
     <div class="delete-confirm" id="deleteConfirm">
       <label for="deletePhrase">Type <strong>DELETE MY DATA</strong> to confirm</label>
@@ -152,6 +153,21 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
         <button class="pbtn" data-onclick="privacy_center-4">Cancel</button>
       </div>
       <div class="status-line" id="deleteStatus"></div>
+    </div>
+  </div>
+
+  <div class="pcard">
+    <h2>Delete my account</h2>
+    <p class="pcard-sub">Permanently removes your sign-in account together with all your data and consent choices. This cannot be undone, so export anything you want to keep first.</p>
+    <button class="pbtn danger" id="accountOpenBtn">Delete my account</button>
+    <div class="delete-confirm" id="accountConfirm">
+      <label for="accountPhrase">Type <strong>DELETE MY ACCOUNT</strong> to confirm</label>
+      <input type="text" id="accountPhrase" placeholder="DELETE MY ACCOUNT" autocomplete="off">
+      <div class="delete-actions">
+        <button class="pbtn danger" id="accountConfirmBtn">Permanently delete account</button>
+        <button class="pbtn" id="accountCancelBtn">Cancel</button>
+      </div>
+      <div class="status-line" id="accountStatus" role="status"></div>
     </div>
   </div>
 </div>
