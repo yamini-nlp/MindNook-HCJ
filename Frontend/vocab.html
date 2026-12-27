@@ -177,7 +177,6 @@
 <script src="sentiment_lexicon.js"></script>
 <script>
 const SUPABASE_URL=window._env.SUPABASE_URL;
-const ANON=window._env.SUPABASE_ANON_KEY;
 function themeVar(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim();}
 let lastTone=null;
 let toneChartInst=null;
@@ -203,33 +202,92 @@ function drawDonut(pos,neg,neu){
 }
 
 async function callAI(mode,jtext,mistakeCount){
+    const token=await window.mnAccessToken();
+    if(!token)throw new CheckError('Your session has expired. Please sign in again.');
     const r=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
         method:'POST',
-        headers:{'Content-Type':'application/json','Authorization':window.__authHeader||'Bearer '+ANON},
+        headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},
         body:JSON.stringify({text:jtext,mode,mistake_count:mistakeCount})
     });
+    if(r.status===429)throw new CheckError('Too many requests right now. Wait a minute, then retry.');
+    if(!r.ok)throw new CheckError('This check is unavailable right now.');
     const raw=await r.json();
-    const replyText=(raw.reply||'').replace(/```json|```/g,'').trim();
-    try{return JSON.parse(replyText);}catch{return{};}
+    return JSON.parse((raw.reply||'').replace(/```json|```/g,'').trim());
 }
-async function fetchGrammarMistakes(jtext,mistakeCount){
+
+class CheckError extends Error{}
+
+async function loadSection(section,jtext,mistakeCount){
+    const loading=document.getElementById(section.loadingId);
+    const target=document.getElementById(section.targetId);
+    const body=section.bodyId?document.getElementById(section.bodyId):target;
+    loading.style.display='';
+    target.style.display='none';
+    body.replaceChildren();
     try{
-        const d=await callAI('grammar',jtext,mistakeCount);
-        return d.mistakes||[];
-    }catch{return[];}
+        const data=await callAI(section.mode,jtext,mistakeCount);
+        if(!Array.isArray(data[section.key]))throw new Error('unexpected_reply');
+        section.render(body,data[section.key]);
+    }catch(err){
+        const message=err instanceof CheckError?err.message:'This check could not be completed.';
+        const box=window.mnEl('div','',`${message} `);
+        box.style.cssText='color:var(--rose);font-size:0.82rem;padding:10px 0;';
+        box.setAttribute('role','alert');
+        const retry=window.mnEl('button','chip','Retry');
+        retry.type='button';
+        retry.style.cursor='pointer';
+        retry.onclick=()=>loadSection(section,jtext,mistakeCount);
+        box.appendChild(retry);
+        if(section.bodyId){
+            const row=document.createElement('tr');
+            const cell=document.createElement('td');
+            cell.colSpan=3;
+            cell.appendChild(box);
+            row.appendChild(cell);
+            body.appendChild(row);
+        }else{
+            body.appendChild(box);
+        }
+    }
+    loading.style.display='none';
+    target.style.display=section.display;
 }
-async function fetchVocabEnrichment(jtext){
-    try{
-        const d=await callAI('vocabulary',jtext);
-        return d.pairs||[];
-    }catch{return[];}
-}
-async function fetchExpressionEnrichment(jtext){
-    try{
-        const d=await callAI('expressions',jtext);
-        return d.expressions||[];
-    }catch{return[];}
-}
+
+const SECTIONS={
+    grammar:{mode:'grammar',key:'mistakes',loadingId:'grammar-loading',targetId:'mistake-list',display:'flex',render(el,mistakes){
+        if(!mistakes.length){el.appendChild(window.mnEl('span','no-mistakes','✓ No significant mistakes found'));return;}
+        mistakes.forEach(m=>{
+            const div=window.mnEl('div','mistake-item');
+            div.append(window.mnEl('span','wrong',m.wrong),window.mnEl('span','arr','→'),window.mnEl('span','right',m.correct),window.mnEl('span','mtype',m.type||''));
+            el.appendChild(div);
+        });
+    }},
+    vocabulary:{mode:'vocabulary',key:'pairs',loadingId:'vocab-loading',targetId:'vocab-rows',display:'block',render(el,pairs){
+        if(!pairs.length){el.appendChild(window.mnEl('span','chip','No common words detected'));return;}
+        pairs.forEach(p=>{
+            const div=window.mnEl('div','vocab-row');
+            div.append(window.mnEl('span','used',p.used),window.mnEl('span','varr','→'),window.mnEl('span','better',p.better));
+            el.appendChild(div);
+        });
+    }},
+    expressions:{mode:'expressions',key:'expressions',loadingId:'expr-loading',targetId:'expr-table',bodyId:'replace-tbody',display:'table',render(el,expressions){
+        if(!expressions.length){
+            const row=document.createElement('tr');
+            const cell=window.mnEl('td','','No weak expressions detected — your writing is already expressive!');
+            cell.colSpan=3;
+            cell.style.cssText='color:var(--text2);padding:12px 0;';
+            row.appendChild(cell);
+            el.appendChild(row);
+            return;
+        }
+        expressions.forEach(e=>{
+            const tr=document.createElement('tr');
+            tr.append(window.mnEl('td','',e.weak),window.mnEl('td','arrow','→'),window.mnEl('td','',e.strong));
+            el.appendChild(tr);
+        });
+    }}
+};
+
 async function init(){
     const raw=mnStore.getItem('latestAnalysis');
     const jtext=mnStore.getItem('latestJournalText')||'';
@@ -277,50 +335,14 @@ async function init(){
     if(!a.repeatedWords||a.repeatedWords.length===0)
         repEl.innerHTML='<span class="chip">No overused words detected 🎉</span>';
 
-    const [mistakes, pairs, exprs] = await Promise.all([
-        fetchGrammarMistakes(jtext, a.mistakeCount),
-        fetchVocabEnrichment(jtext),
-        fetchExpressionEnrichment(jtext)
-    ]);
-
-    document.getElementById('grammar-loading').style.display='none';
-    const listEl=document.getElementById('mistake-list');
-    listEl.style.display='flex';
-    if(mistakes.length===0){
-        listEl.innerHTML='<span class="no-mistakes">✓ No significant mistakes found</span>';
+    const features=await window.mnGetFeatures();
+    const checks=[loadSection(SECTIONS.grammar,jtext,a.mistakeCount)];
+    if(features.vocab_growth){
+        checks.push(loadSection(SECTIONS.vocabulary,jtext),loadSection(SECTIONS.expressions,jtext));
     }else{
-        mistakes.forEach(m=>{
-            const div=document.createElement('div');div.className='mistake-item';
-            div.append(window.mnEl('span','wrong',m.wrong),window.mnEl('span','arr','→'),window.mnEl('span','right',m.correct),window.mnEl('span','mtype',m.type||''));
-            listEl.appendChild(div);
-        });
+        ['vocab-loading','expr-loading'].forEach(id=>window.mnMarkFeatureOff(document.getElementById(id).parentElement,'Vocabulary and writing growth'));
     }
-
-    document.getElementById('vocab-loading').style.display='none';
-    const container=document.getElementById('vocab-rows');
-    container.style.display='block';
-    if(!pairs||pairs.length===0){container.innerHTML='<span class="chip">No common words detected</span>';}
-    else{
-        pairs.forEach(p=>{
-            const div=document.createElement('div');div.className='vocab-row';
-            div.append(window.mnEl('span','used',p.used),window.mnEl('span','varr','→'),window.mnEl('span','better',p.better));
-            container.appendChild(div);
-        });
-    }
-
-    document.getElementById('expr-loading').style.display='none';
-    const tbl=document.getElementById('expr-table');
-    tbl.style.display='table';
-    const tbody=document.getElementById('replace-tbody');
-    if(!exprs||exprs.length===0){
-        tbody.innerHTML='<tr><td colspan="3" style="color:var(--text2);padding:12px 0;">No weak expressions detected — your writing is already expressive!</td></tr>';
-    }else{
-        exprs.forEach(e=>{
-            const tr=document.createElement('tr');
-            tr.append(window.mnEl('td','',e.weak),window.mnEl('td','arrow','→'),window.mnEl('td','',e.strong));
-            tbody.appendChild(tr);
-        });
-    }
+    await Promise.all(checks);
 }
 
 if(window.__authReady){init();}
