@@ -33,7 +33,7 @@ function fakeSupabase({ user = { id: 'user-1' }, tables = {}, errors = {}, rpc =
     auth: { getUser: async () => ({ data: { user }, error: user ? null : { message: 'no user' } }) },
     rpc: async (name, args) => {
       rpcCalls.push({ name, args });
-      return rpc[name] || { data: null, error: null };
+      return rpc[name] || { data: name.includes('rate_limit') ? true : null, error: null };
     },
   };
 }
@@ -45,7 +45,10 @@ async function loadFunction(name, client) {
     SUPABASE_SERVICE_ROLE_KEY: 'service',
     GROQ_API_KEY: 'groq',
   };
-  globalThis.Deno = { env: { get: (key) => env[key] } };
+  globalThis.Deno = {
+    env: { get: (key) => env[key] },
+    serve: (handler) => { globalThis.__served = handler; },
+  };
   globalThis.__createClient = () => client;
   vi.resetModules();
   await import(`../../../supabase/functions/${name}/index.ts`);

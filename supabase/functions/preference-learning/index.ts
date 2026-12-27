@@ -1,6 +1,5 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { withCors } from "../_shared/common.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
+import { enforceRateLimit, withCors } from "../_shared/common.ts";
 
 const MIN_FEEDBACK_EVENTS = 10;
 const FEEDBACK_WINDOW = 20;
@@ -39,6 +38,10 @@ function chosenCalibration(row: any) {
     const value = row?.calibration_baseline?.[key];
     if (typeof value === "number" && Number.isFinite(value)) chosen[key] = value;
   }
+  for (const key of Object.keys(chosen)) {
+    const [min, max] = key.startsWith("cf") ? [0.1, 0.9] : [0, 1];
+    chosen[key] = clamp(chosen[key], min, max);
+  }
   return chosen;
 }
 
@@ -62,7 +65,7 @@ interface FeedbackRow {
   created_at: string;
 }
 
-serve(withCors(async (req) => {
+Deno.serve(withCors(async (req) => {
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
     const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -82,6 +85,9 @@ serve(withCors(async (req) => {
       return jsonResponse({ error: "Unauthorized" }, 401);
     }
     const userId = userData.user.id;
+
+    const limited = await enforceRateLimit(userClient, "preference-learning");
+    if (limited) return limited;
 
     let body: { revert?: boolean } = {};
     try {

@@ -1,40 +1,11 @@
-const ACUTE_PHRASES = [
-  'kill myself',
-  'killing myself',
-  'end my life',
-  'ending my life',
-  'want to die',
-  'wish i was dead',
-  'wish i were dead',
-  'wish i were gone',
-  'suicidal',
-  'suicide',
-  'no reason to live',
-  'better off dead',
-  'not worth living',
-  "can't go on",
-  'cant go on',
-  'hurt myself',
-  'hurting myself',
-  'harming myself',
-  'self harm',
-  'self-harm',
-  'cutting myself',
-  'overdose on',
-  'take all my pills',
-  'planning to die',
-  'ready to die',
-  'no point in living',
-  "don't want to live",
-  'dont want to live',
-  "don't want to be alive",
-  'dont want to be alive'
-];
+import data from "./crisis_phrases.json" with { type: "json" };
 
-const NEGATION = /(?:^|\s)(?:not|never|don't|dont|do not|won't|wont|will not|wouldn't|wouldnt|would not|no longer|isn't|isnt)\s+(?:(?:going to|gonna|want to|wanna|wanting to|planning to|planning on|trying to|about to|thinking about|feeling|feel|actually|really|ever|be|being|going)\s+)*$/;
+const NEGATION = new RegExp(data.negation);
+const REPLACEMENTS = data.replacements.map(([pattern, value]) => [new RegExp(pattern, "g"), value] as const);
 
 function normalize(text: string) {
-  return text.toLowerCase().replace(/[\u2018\u2019\u02BC\u2032`\u00B4]/g, "'").replace(/[^\S\n]+/g, " ");
+  const base = text.toLowerCase().replace(/[\u2018\u2019\u02BC\u2032`\u00B4]/g, "'").replace(/[^\S\n]+/g, " ");
+  return REPLACEMENTS.reduce((result, [pattern, value]) => result.replace(pattern, value), base);
 }
 
 function isNegated(prefix: string) {
@@ -45,7 +16,7 @@ function isNegated(prefix: string) {
 export function hasAcuteRisk(text: unknown): boolean {
   if (!text || typeof text !== "string") return false;
   return normalize(text).split(/[.!?;:,\n]|\bbut\b/).some((clause) =>
-    ACUTE_PHRASES.some((phrase) => {
+    data.phrases.some((phrase) => {
       const pattern = new RegExp("\\b" + phrase + "\\b", "g");
       let match = pattern.exec(clause);
       while (match) {

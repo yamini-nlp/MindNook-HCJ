@@ -61,6 +61,13 @@ export async function loadConsent(supabase: any, userId: string): Promise<Consen
   }
 }
 
+export async function enforceRateLimit(supabase: any, scope: string): Promise<Response | null> {
+  const { data: allowed, error } = await supabase.rpc("consume_scoped_rate_limit", { p_scope: scope });
+  if (error) return jsonResponse({ error: "Rate limiter unavailable" }, 503);
+  if (!allowed) return jsonResponse({ error: "Too many requests" }, 429);
+  return null;
+}
+
 export function groqPayload(model: string, messages: unknown[], maxTokens: number, temperature: number, json: boolean) {
   return {
     model,

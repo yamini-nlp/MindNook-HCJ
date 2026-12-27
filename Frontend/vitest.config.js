@@ -9,7 +9,6 @@ const denoImports = {
   transform(code, id) {
     if (!id.includes('/supabase/functions/')) return null;
     return code
-      .replace(/["']https:\/\/deno\.land\/[^"']*\/server\.ts["']/g, `"${stubs}/serve.js"`)
       .replace(/["']https:\/\/esm\.sh\/@supabase\/supabase-js[^"']*["']/g, `"${stubs}/supabase.js"`);
   },
 };

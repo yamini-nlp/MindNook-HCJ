@@ -3,11 +3,11 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "build": "node generate-env.js",
+    "build": "node generate-env.js && node sync-crisis.js",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "vitest": "^2.1.4"
+    "vitest": "^5.1.2"
   }
 }

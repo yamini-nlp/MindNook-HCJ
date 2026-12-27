@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://www.transparenttextures.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://www.transparenttextures.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MindNook — The Journal That Understands You Back</title>
 <meta name="description" content="MindNook scores every journal entry against your own emotional baseline, models your mood over time, and knows the difference between a hard day and a real crisis — built on a published five-layer NLP framework.">
 <link rel="icon" type="image/x-icon" href="./images/mindnook-logo.ico">
@@ -436,74 +436,6 @@ footer{border-top:1px solid var(--gline);padding:80px 60px 40px;position:relativ
     <div class="footer-tag">Reference implementation of a published IEEE TechRxiv framework</div>
   </div>
 </footer>
-<script>
-const html=document.documentElement;
-const saved=localStorage.getItem('mindnook_theme')||'dark';
-html.setAttribute('data-theme',saved);
-const moonIcon=document.getElementById('theme-icon-moon');
-const sunIcon=document.getElementById('theme-icon-sun');
-function updateThemeIcon(theme){if(theme==='dark'){moonIcon.style.display='';sunIcon.style.display='none';}else{moonIcon.style.display='none';sunIcon.style.display='';}}
-updateThemeIcon(saved);
-document.getElementById('theme-toggle').addEventListener('click',()=>{const current=html.getAttribute('data-theme');const next=current==='dark'?'light':'dark';html.setAttribute('data-theme',next);localStorage.setItem('mindnook_theme',next);updateThemeIcon(next);});
-
-(function(){
-  const titleA=document.getElementById('hero-title-a');
-  const titleB=document.getElementById('hero-title-b');
-  let showingA=true;
-  function swapTitles(){
-    if(showingA){titleA.classList.add('out');setTimeout(()=>{titleA.style.display='none';titleA.classList.remove('out');titleB.style.display='';requestAnimationFrame(()=>requestAnimationFrame(()=>titleB.classList.add('in')));},900);}
-    else{titleB.classList.remove('in');setTimeout(()=>{titleB.style.display='none';titleA.style.display='';requestAnimationFrame(()=>requestAnimationFrame(()=>titleA.classList.remove('out')));},900);}
-    showingA=!showingA;
-  }
-  titleB.style.display='none';
-  setInterval(swapTitles,5000);
-})();
-
-const observer=new IntersectionObserver((entries)=>{entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in');});},{threshold:0.07});
-document.querySelectorAll('.reveal').forEach(el=>observer.observe(el));
-
-const nav=document.querySelector('nav');
-window.addEventListener('scroll',()=>{nav.style.borderBottomColor=window.scrollY>40?'rgba(217,197,178,0.15)':'rgba(217,197,178,0.12)';},{passive:true});
-
-let sb=null;
-try{
-  if(!window._env||!window._env.SUPABASE_URL||!window._env.SUPABASE_ANON_KEY){
-    throw new Error('env.js did not load, or SUPABASE_URL / SUPABASE_ANON_KEY are missing.');
-  }
-  const{createClient}=supabase;
-  sb=createClient(window._env.SUPABASE_URL,window._env.SUPABASE_ANON_KEY);
-}catch(e){
-  console.error('MindNook: Supabase client failed to initialize —',e.message);
-}
-
-if(sb){
-  (async function(){
-    const{data:{session}}=await sb.auth.getSession();
-    if(session){
-      const user=session.user;
-      const name=user.user_metadata?.first_name||user.user_metadata?.full_name?.split(' ')[0]||user.email?.split('@')[0]||'';
-      const area=document.getElementById('nav-auth-area');
-      const wrap=document.createElement('div');
-      wrap.className='nav-user-area';
-      const label=document.createElement('span');
-      label.className='nav-user-name';
-      label.textContent=`Hi, ${name}`;
-      const out=document.createElement('button');
-      out.className='nav-signout';
-      out.textContent='Sign Out';
-      out.addEventListener('click',()=>window.signOut());
-      wrap.append(label,out);
-      area.replaceChildren(wrap);
-      const heroBtn=document.getElementById('hero-begin-btn');
-      if(heroBtn){heroBtn.href='dashboard.html';heroBtn.firstChild.textContent='Go to Dashboard ';}
-      const ctaBtn=document.getElementById('cta-begin-btn');
-      if(ctaBtn){ctaBtn.href='dashboard.html';ctaBtn.firstChild.textContent='Go to Dashboard ';}
-      const footerLogin=document.getElementById('footer-login-link');
-      if(footerLogin){footerLogin.href='dashboard.html';footerLogin.textContent='Dashboard';}
-    }
-  })();
-}
-window.signOut=async function(){if(sb){await sb.auth.signOut();}localStorage.clear();window.location.href='index.html';};
-</script>
+<script src="pages/index.js"></script>
 </body>
 </html>

@@ -1,6 +1,5 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { loadConsent, withCors } from "../_shared/common.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
+import { enforceRateLimit, loadConsent, withCors } from "../_shared/common.ts";
 
 const HIDDEN_SIZE = 12;
 const LABELS = ["stable", "declining", "improving", "cyclical", "stabilizing"];
@@ -145,7 +144,7 @@ function computeAttention(finalH: number[], w: LSTMWeights, historicalEntries: a
     .slice(0, 3);
 }
 
-serve(withCors(async (req) => {
+Deno.serve(withCors(async (req) => {
   try {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
@@ -166,6 +165,9 @@ serve(withCors(async (req) => {
         status: 401, headers: { "Content-Type": "application/json" },
       });
     }
+
+    const limited = await enforceRateLimit(supabase, "temporal-lstm");
+    if (limited) return limited;
 
     const body = await req.json();
     const { mode, sentiment_score, entry_id } = body;

@@ -45,6 +45,7 @@ window.MindNookEntryLayers = (function () {
       progressSummary: raw.progressSummary || '',
       moodLifter: raw.moodLifter || '',
       vocabularySuggestions: raw.vocabularySuggestions || [],
+      safety: raw.safety === true,
       truncated: !!raw.truncated,
       analysisLimit: raw.analysisLimit,
     };

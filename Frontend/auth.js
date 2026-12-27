@@ -1,7 +1,7 @@
 (function () {
   var cfg = window._env || {};
   var sb = supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
-    auth: { flowType: 'implicit' }
+    auth: { flowType: 'pkce' }
   });
 
   window.__sb = sb;

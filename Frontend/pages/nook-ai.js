@@ -1,0 +1,378 @@
+document.querySelectorAll('[data-onclick="nook-ai-1"]').forEach(el => el.addEventListener('click', function () { usePrompt(this); }));
+document.querySelectorAll('[data-onclick="nook-ai-2"]').forEach(el => el.addEventListener('click', function () { sendMessage(); }));
+
+const SUPABASE_URL=window._env.SUPABASE_URL;
+const sb=window.__sb;
+
+let session=null;
+let conversationHistory=[];
+let userEntries=[];
+let consentScopes={sentiment:true,pragmatic:true,temporal:true,goal_inference:true,ai_full_history:true};
+const shownClarificationGoals=new Set();
+
+const canvas=document.getElementById('particles');
+const ctx2=canvas.getContext('2d');
+let pts=[];
+function resizeCanvas(){canvas.width=innerWidth;canvas.height=innerHeight;}
+resizeCanvas();window.addEventListener('resize',resizeCanvas);
+for(let i=0;i<45;i++)pts.push({x:Math.random()*1600,y:Math.random()*900,vx:(Math.random()-.5)*.18,vy:(Math.random()-.5)*.18,r:Math.random()*.9+.2,o:Math.random()*.25+.06});
+(function animPts(){
+  ctx2.clearRect(0,0,canvas.width,canvas.height);
+  pts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;if(p.x<0)p.x=canvas.width;if(p.x>canvas.width)p.x=0;if(p.y<0)p.y=canvas.height;if(p.y>canvas.height)p.y=0;ctx2.beginPath();ctx2.arc(p.x,p.y,p.r,0,Math.PI*2);ctx2.fillStyle=`rgba(91,196,168,${p.o})`;ctx2.fill();});
+  requestAnimationFrame(animPts);
+})();
+
+function formatTime(){return new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});}
+function getInitials(name){if(!name)return'Y';return name.split(' ').map(n=>n[0]).join('').toUpperCase().slice(0,2);}
+
+function addMessage(role,content,animate=true){
+  const wrap=document.getElementById('messagesWrap');
+  const empty=document.getElementById('emptyState');
+  if(empty)empty.remove();
+  const div=document.createElement('div');
+  div.className=`msg ${role}`;
+  if(!animate)div.style.animationDuration='0s';
+  const initials=role==='ai'?'◈':getInitials(session?.user?.user_metadata?.full_name||'Y');
+  const bubble=window.mnEl('div','msg-bubble');
+  if(role==='ai')bubble.appendChild(window.mnEl('div','msg-tag','◦ Nook AI'));
+  String(content).split('\n').filter(p=>p.trim()).forEach(p=>bubble.appendChild(window.mnEl('p','',p)));
+  bubble.appendChild(window.mnEl('div','msg-meta',formatTime()));
+  div.append(window.mnEl('div','msg-avatar',initials),bubble);
+  wrap.appendChild(div);
+  wrap.scrollTop=wrap.scrollHeight;
+  return div;
+}
+
+function showTyping(){
+  const wrap=document.getElementById('messagesWrap');
+  const div=document.createElement('div');
+  div.id='typingIndicator';
+  div.className='typing-bubble';
+  div.innerHTML=`
+    <div class="msg-avatar" style="width:34px;height:34px;border-radius:50%;background:rgba(91,196,168,0.1);border:1px solid rgba(91,196,168,0.22);display:flex;align-items:center;justify-content:center;font-size:1rem;color:var(--teal);">◈</div>
+    <div class="typing-dots"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>`;
+  wrap.appendChild(div);
+  wrap.scrollTop=wrap.scrollHeight;
+}
+
+function hideTyping(){const t=document.getElementById('typingIndicator');if(t)t.remove();}
+
+async function loadUserData(){
+  if(!session)return;
+  try{
+    const[entries,totalCount,entryDates]=await Promise.all([
+      window.MindNookHistory.getHistory(session.user.id,20),
+      fetchTotalEntryCount(session.user.id),
+      window.MindNookHistory.getEntryDates(session.user.id)
+    ]);
+    if(!entries||!entries.length){setEmptySidebar();return;}
+    userEntries=entries;
+    totalEntryCount=totalCount!=null?totalCount:entries.length;
+    buildSidebar(entries,totalEntryCount,entryDates);
+  }catch(e){console.warn('Failed to load user data:',e);setEmptySidebar();}
+}
+
+async function fetchTotalEntryCount(userId){
+  if(!sb)return null;
+  try{
+    const{count,error}=await sb.from('journal_entries').select('id',{count:'exact',head:true}).eq('user_id',userId);
+    if(error)throw error;
+    return typeof count==='number'?count:null;
+  }catch(e){console.warn('Could not fetch total entry count:',e);return null;}
+}
+
+function setEmptySidebar(){
+  document.getElementById('ctx-mood').innerText='—';
+  document.getElementById('ctx-mood-sub').innerText='No entries yet';
+  document.getElementById('ctx-streak').innerText='0';
+  document.getElementById('ctx-streak-sub').innerText='Start writing today';
+  document.getElementById('ctx-stability').innerText='—';
+  document.getElementById('ctx-stability-sub').innerText='Write to track';
+  document.getElementById('ctx-vocab').innerText='—';
+  document.getElementById('ctx-vocab-sub').innerText='Growing with you';
+  document.getElementById('ctx-entries').innerText='0';
+  document.getElementById('ctx-entries-sub').innerText='Your journey begins here';
+  document.getElementById('themeTags').innerHTML='<span class="theme-tag neu">No themes yet</span>';
+}
+
+function buildSidebar(entries,totalCount,entryDates){
+  const resolvedTotal=typeof totalCount==='number'?totalCount:entries.length;
+  const sentiments=entries.map(e=>e.sentiment||'Neutral');
+  const posCount=sentiments.filter(s=>s==='Positive').length;
+  const negCount=sentiments.filter(s=>s==='Negative').length;
+  const moodPct=Math.round(posCount/entries.length*100);
+  const streak=window.MindNookHistory.computeStreak(entryDates||entries);
+  const stability=posCount>=negCount?'Stable':'Volatile';
+  const avgLex=parseFloat((entries.reduce((a,e)=>a+(parseFloat(e.lexical_diversity)||0),0)/entries.length).toFixed(2));
+  document.getElementById('ctx-mood').innerText=moodPct+'%';
+  document.getElementById('ctx-mood-sub').innerText=moodPct>60?'Positive trend':'Room to grow';
+  document.getElementById('ctx-streak').innerText=streak;
+  document.getElementById('ctx-streak-sub').innerText=streak>0?`${streak} day${streak>1?'s':''} in a row`:'Write today to start';
+  document.getElementById('ctx-stability').innerText=stability;
+  document.getElementById('ctx-stability-sub').innerText=`${entries.length} recent entries analyzed`;
+  document.getElementById('ctx-vocab').innerText=avgLex||'—';
+  document.getElementById('ctx-vocab-sub').innerText='Lexical diversity score';
+  document.getElementById('ctx-entries').innerText=resolvedTotal;
+  document.getElementById('ctx-entries-sub').innerText='Total reflections';
+  const allEmotionWords=entries.flatMap(e=>{try{return Array.isArray(e.emotion_words)?e.emotion_words:(JSON.parse(e.emotion_words||'[]'));}catch{return[];}});
+  const wordFreq={};
+  allEmotionWords.forEach(w=>{if(w)wordFreq[w]=(wordFreq[w]||0)+1;});
+  const topThemes=Object.entries(wordFreq).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([w])=>w);
+  const posWords=window.MindNookSentiment.POSITIVE;
+  const negWords=window.MindNookSentiment.NEGATIVE;
+  const tagsEl=document.getElementById('themeTags');
+  if(topThemes.length===0){tagsEl.innerHTML='<span class="theme-tag neu">Write more to reveal themes</span>';return;}
+  tagsEl.replaceChildren(...topThemes.map(w=>window.mnEl('span',`theme-tag ${posWords.has(w)?'pos':negWords.has(w)?'neg':'neu'}`,w)));
+}
+
+async function handleAcuteRisk(acuteResult){
+  const countryCode=await window.mnGetCountry();
+  const resource=window.MindNookCrisisBanner?await window.MindNookCrisisBanner.loadResource(countryCode):{name:'International Association for Suicide Prevention',number:'',url:'https://www.iasp.info/resources/Crisis_Centres/'};
+  if(window.MindNookCrisisBanner){
+    window.MindNookCrisisBanner.renderAcuteBanner(resource,async()=>{
+      if(session&&sb){
+        try{await sb.from('escalation_events').update({acknowledged:true}).eq('user_id',session.user.id).eq('type','acute').eq('acknowledged',false);}catch(e){}
+      }
+    });
+  }
+  if(session&&sb){
+    try{await sb.from('escalation_events').insert([{user_id:session.user.id,type:'acute',confidence:acuteResult.confidence,acknowledged:false}]);}catch(e){}
+  }
+}
+
+async function replyWithSafety(msg){
+  const resource=await window.MindNookCrisisBanner.loadResource(await window.mnGetCountry());
+  const contact=resource.number?`${resource.name}: ${resource.number}`:`${resource.name}: ${resource.url}`;
+  const reply="I'm really glad you told me, and I'm concerned about your safety.\nPlease contact this crisis line or your local emergency number now.\n"+contact+"\nIf you can, tell someone you trust and ask them to stay with you.";
+  addMessage('ai',reply);
+  conversationHistory.push({role:'assistant',content:reply});
+}
+
+async function sendMessage(){
+  const input=document.getElementById('chatInput');
+  const sendBtn=document.getElementById('sendBtn');
+  const msg=input.value.trim();
+  if(!msg)return;
+  if(inFlight&&!isAcuteRisk(msg))return;
+
+  if(window.MindNookCrisisScreen){
+    const acuteResult=window.MindNookCrisisScreen.screenForAcuteRisk(msg);
+    if(acuteResult.triggered){
+handleAcuteRisk(acuteResult);
+addMessage('user',msg);
+conversationHistory.push({role:'user',content:msg});
+input.value='';input.style.height='auto';
+sendBtn.disabled=true;
+await replyWithSafety(msg);
+return;
+}
+  }
+
+  addMessage('user',msg);
+  conversationHistory.push({role:'user',content:msg});
+  const priorHistory=conversationHistory.slice(0,-1).slice(-8);
+  input.value='';input.style.height='auto';
+  sendBtn.disabled=true;
+  inFlight=true;
+  try{
+  showTyping();
+consentScopes=await window.mnGetConsent();
+  const accessToken=await window.mnAccessToken();
+  if(!accessToken){
+    hideTyping();
+    addMessage('ai','Your session has expired. Please sign in again.');
+    return;
+  }
+
+  let currentLayers=null;
+  if(window.MindNookBaseline&&userEntries.length>0){
+    const lastAnalysisRaw=mnStore.getItem('latestAnalysis');
+    const lastAnalysis=lastAnalysisRaw?JSON.parse(lastAnalysisRaw):{};
+    const lastText=mnStore.getItem('latestJournalText')||'';
+
+    const l1Raw={
+      sentiment:lastAnalysis.sentiment||(userEntries[0]?.sentiment)||'Neutral',
+      positiveWordCount:lastAnalysis.positiveWordCount||0,
+      negativeWordCount:lastAnalysis.negativeWordCount||0,
+    };
+    const l1=consentScopes.sentiment?l1Raw:{sentiment:'Neutral',positiveWordCount:0,negativeWordCount:0,disabled:true};
+    const l2=lastAnalysis.pragmatic&&consentScopes.pragmatic?lastAnalysis.pragmatic:window.MindNookBaseline.classifyPragmatic(lastText||msg,consentScopes);
+    const l3=await window.MindNookBaseline.classifyTemporalTrend(userEntries,{consent:consentScopes});
+    const storedGoals=JSON.parse(mnStore.getItem('mindnook_goals')||'[]');
+    const typedGoals=session?.user?.id&&consentScopes.goal_inference?await window.MindNookBaseline.fetchTypedGoals(sb,session.user.id):null;
+    const l4=storedGoals.length>0
+      ?window.MindNookBaseline.computeGoalAlignment(lastAnalysis,userEntries,typedGoals,consentScopes)
+      :{score:null,label:'No goals set',detail:'',goals:[]};
+    if(l4.lowConfidenceGoal&&window.MindNookGoalClarification&&!shownClarificationGoals.has(l4.lowConfidenceGoal.id)){
+      shownClarificationGoals.add(l4.lowConfidenceGoal.id);
+      window.MindNookGoalClarification.renderClarificationPrompt(l4.lowConfidenceGoal,{
+        supabaseUrl:SUPABASE_URL,accessToken
+      });
+    }
+    const cfpW=parseFloat(mnStore.getItem('mindnook_cfp')||'0.4');
+    const cfnW=parseFloat(mnStore.getItem('mindnook_cfn')||'0.6');
+    const wTask=parseFloat(mnStore.getItem('mindnook_w_task')||'0.4');
+    const wSafety=parseFloat(mnStore.getItem('mindnook_w_safety')||'0.35');
+    const lambdaPrivacy=parseFloat(mnStore.getItem('mindnook_lambda_privacy')||'0.15');
+    const lambdaAutonomy=parseFloat(mnStore.getItem('mindnook_lambda_autonomy')||'0.10');
+    const autonomyPref=parseFloat(mnStore.getItem('mindnook_autonomy_pref')||'0.5');
+    const l5Raw=window.MindNookBaseline.buildUtilityScore(l1,l2,l3,l4,{cfp_weight:cfpW,cfn_weight:cfnW,w_task:wTask,w_safety:wSafety,lambda_privacy:lambdaPrivacy,lambda_autonomy:lambdaAutonomy,autonomy_preference:autonomyPref},userEntries,consentScopes);
+    const l5Detail=window.MindNookBaseline.applyEthicalFilter(l5Raw.action,userEntries,l1,{l3,rawText:lastText||msg,typedGoals,returnDetails:true});
+    const l5={...l5Raw,action:l5Detail.action,hyperboleScore:l5Detail.hyperboleScore,contextCollapseGuard:l5Detail.contextCollapseGuard};
+
+    currentLayers={l1,l2,l3,l4,l5};
+  }
+const layers=currentLayers?{action:currentLayers.l5.action,style:currentLayers.l2.dominant,trend:currentLayers.l3.label}:{};
+
+  try{
+    const res=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${accessToken}`},
+      body:JSON.stringify({text:msg,mode:'chat',layers,history:priorHistory})
+    });
+    if(!res.ok){const errText=await res.text();console.warn('Edge function error:',res.status,errText);throw new Error('edge_fn_error');}
+    const data=await res.json();
+    hideTyping();
+    let reply=data.reply||data.response||data.message||data.content||data.text;
+    if(!reply)throw new Error('empty_reply');
+    if(data.safety){
+handleAcuteRisk({confidence:0.8});
+await replyWithSafety(msg);
+return;
+}
+if(!window.MindNookGuardrail)throw new Error('guardrail_unavailable');
+
+        const guardResult=await window.MindNookGuardrail.checkAndRegenerate(reply,{
+          supabaseUrl:SUPABASE_URL,
+          accessToken,
+          entryId:mnStore.getItem('mindnook_last_entry_id'),
+          regenerate:async()=>{
+            const retryRes=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
+              method:'POST',
+              headers:{'Content-Type':'application/json','Authorization':`Bearer ${accessToken}`},
+              body:JSON.stringify({text:msg,mode:'chat',layers,corrective:true,history:priorHistory})
+            });
+            if(!retryRes.ok)throw new Error('guardrail_retry_failed');
+            const retryData=await retryRes.json();
+            return retryData.reply||retryData.response||retryData.message||retryData.content||retryData.text||reply;
+          }
+        });
+        reply=guardResult.finalReply;
+    addMessage('ai',reply);
+    conversationHistory.push({role:'assistant',content:reply});
+    if(window.MindNookExplanation){
+      const lastBubble=document.querySelector('#messagesWrap .msg.ai:last-child .msg-bubble');
+      if(lastBubble){
+        const explainContainer=document.createElement('div');
+        lastBubble.appendChild(explainContainer);
+        window.MindNookExplanation.renderExplanationPanel(explainContainer,currentLayers||{},{
+          supabaseClient:sb,
+          userId:session?.user?.id,
+          entryId:mnStore.getItem('mindnook_last_entry_id'),
+        });
+      }
+    }
+    if(window.MindNookFeedbackControls){
+      const lastBubble=document.querySelector('#messagesWrap .msg.ai:last-child .msg-bubble');
+      if(lastBubble){
+        const feedbackContainer=document.createElement('div');
+        lastBubble.appendChild(feedbackContainer);
+        window.MindNookFeedbackControls.renderFeedbackControls(feedbackContainer,{
+          supabaseClient:sb,
+          userId:session?.user?.id,
+          entryId:mnStore.getItem('mindnook_last_entry_id'),
+          action:currentLayers&&currentLayers.l5?currentLayers.l5.action:null,
+        });
+      }
+    }
+  }catch(err){
+    console.warn('AI call failed:',err);
+    hideTyping();
+    addMessage('ai','AI unavailable. Please try again in a moment.');
+  }
+  }finally{
+    hideTyping();
+    inFlight=false;
+    sendBtn.disabled=chatInput.value.trim().length===0;
+  }
+}
+
+function usePrompt(el){
+  const input=document.getElementById('chatInput');
+  input.value=el.textContent;
+  input.dispatchEvent(new Event('input'));
+  input.focus();
+}
+
+async function signOut(){await window.signOut();}
+window.signOut=signOut;
+
+async function checkWeightAdjustmentNotice(){
+  if(!session||!sb)return;
+  try{
+    const{data,error}=await sb.from('user_preferences').select('weights_last_adjusted_at,w_task,w_safety,lambda_privacy,lambda_autonomy,cfp_weight,cfn_weight').eq('user_id',session.user.id).maybeSingle();
+    if(error||!data||!data.weights_last_adjusted_at)return;
+    const lastSeen=mnStore.getItem('mindnook_last_seen_adjustment');
+    if(lastSeen===data.weights_last_adjusted_at)return;
+    mnStore.setItem('mindnook_last_seen_adjustment',data.weights_last_adjusted_at);
+    if(window.MindNookFeedbackControls){
+      const wrap=document.getElementById('messagesWrap');
+      window.MindNookFeedbackControls.renderAdjustmentNotice(wrap,{
+        onRevert:async()=>{
+          const res=await fetch(`${SUPABASE_URL}/functions/v1/preference-learning`,{
+            method:'POST',
+            headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
+            body:JSON.stringify({revert:true})
+          });
+          if(!res.ok)throw new Error('revert_failed');
+          const reverted=await res.json();
+          window.MindNookBaseline.storePreferences(reverted.weights);
+          mnStore.removeItem('mindnook_last_seen_adjustment');
+        }
+      });
+    }
+  }catch(e){console.warn('Could not check weight adjustment notice:',e);}
+}
+
+async function init(){
+  const user=window.mnRequireUser();
+  if(!user)return;
+  session=window.__session;
+  if(window.MindNookBaseline){
+    consentScopes=await window.MindNookBaseline.loadConsentScopes(sb,user.id);
+  }
+  await checkWeightAdjustmentNotice();
+  if(window.MindNookBaseline){
+    await window.MindNookBaseline.syncGoalsFromSupabase(sb,user.id);
+  }
+  await loadUserData();
+  setTimeout(()=>{
+    const greeting=userEntries.length>0
+      ?`Hey, I'm Nook AI — a reflective companion woven from your own journal. I notice the patterns you might not see yourself: the moods, the words you return to, the story shape underneath it all.\n\nI've been reading through your ${userEntries.length} most recent of ${totalEntryCount} total entries, and lately your writing carries a ${userEntries[0]?.sentiment||'thoughtful'} tone — ${Math.round(userEntries.filter(e=>e.sentiment==='Positive').length/userEntries.length*100)}% of those recent entries lean positive.\n\nWhat would you like to explore together?`
+      :`Hey, I'm Nook AI — a reflective companion woven from your own journal. I notice the patterns you might not see yourself: the moods, the words you return to, the story shape underneath it all.\n\nRight now your journal is just beginning, so I don't have much to go on yet. Write a few reflections in the Canvas, and I'll start to notice the patterns that make your story yours.\n\nFor now — what's on your mind?`;
+    addMessage('ai',greeting);
+  },600);
+}
+
+const chatInput=document.getElementById('chatInput');
+const sendBtn=document.getElementById('sendBtn');
+let inFlight=false;
+let totalEntryCount=0;
+
+function isAcuteRisk(text){
+  return !!(window.MindNookCrisisScreen&&window.MindNookCrisisScreen.screenForAcuteRisk(text).triggered);
+}
+
+chatInput.addEventListener('input',function(){
+  this.style.height='auto';
+  this.style.height=Math.min(this.scrollHeight,100)+'px';
+  const text=this.value.trim();
+  sendBtn.disabled=!text||(inFlight&&!isAcuteRisk(text));
+});
+
+chatInput.addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!sendBtn.disabled)sendMessage();}
+});
+
+if(window.__authReady){init();}
+window.addEventListener('auth-ready',init);

@@ -63,6 +63,53 @@ function cleanResult(parsed: any): any {
   return { pragmatic: cleanPragmatic(parsed?.pragmatic), goal: cleanGoal(parsed?.goal) };
 }
 
+const MAX_BODY_BYTES = 100000;
+const MAX_CONTENT_CHARS = 50000;
+const SENTIMENTS = ["Positive", "Negative", "Neutral"];
+const DIRECTIONS = ["up", "down", "neutral", "mixed"];
+const TREND_LABELS = ["stable", "declining", "improving", "cyclical", "stabilizing", "insufficient data", "disabled"];
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const isAbsent = (value: unknown) => value === undefined || value === null;
+const inRange = (value: unknown, min: number, max: number) =>
+  isAbsent(value) || (typeof value === "number" && Number.isFinite(value) && value >= min && value <= max);
+const isCount = (value: unknown) => inRange(value, 0, 100000) && (isAbsent(value) || Number.isInteger(value));
+const isOneOf = (value: unknown, allowed: string[]) => isAbsent(value) || (typeof value === "string" && allowed.includes(value));
+const isEntryId = (value: unknown) => {
+  if (isAbsent(value)) return true;
+  if (typeof value !== "number" && !(typeof value === "string" && /^[0-9]+$/.test(value))) return false;
+  return Number.isSafeInteger(Number(value)) && Number(value) > 0;
+};
+
+function findInvalidField(body: any): string | null {
+  const checks: Record<string, boolean> = {
+    sentiment: isOneOf(body.sentiment, SENTIMENTS),
+    sentiment_score: inRange(body.sentiment_score, 0, 100),
+    sentiment_confidence: inRange(body.sentiment_confidence, 0, 1),
+    entry_id: isEntryId(body.entry_id),
+    trend_direction: isOneOf(body.trend_direction, DIRECTIONS),
+    trend_label: isOneOf(body.trend_label, TREND_LABELS),
+    trend_slope: inRange(body.trend_slope, -100, 100),
+    positive_word_count: isCount(body.positive_word_count),
+    negative_word_count: isCount(body.negative_word_count),
+    mu_user: inRange(body.mu_user, 0, 100),
+  };
+  return Object.keys(checks).find((key) => !checks[key]) ?? null;
+}
+
+async function readBody(req: Request): Promise<{ body?: any; error?: Response }> {
+  if (Number(req.headers.get("Content-Length") || 0) > MAX_BODY_BYTES) return { error: jsonError("Request too large", 413) };
+  const raw = await req.text();
+  if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) return { error: jsonError("Request too large", 413) };
+  try {
+    const body = JSON.parse(raw);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return { error: jsonError("Invalid JSON", 400) };
+    return { body };
+  } catch {
+    return { error: jsonError("Invalid JSON", 400) };
+  }
+}
+
 export interface EdgeFunctionDeps {
   env: { get(key: string): string | undefined };
   createSupabaseClient: (authHeader: string) => any;
@@ -72,6 +119,8 @@ export interface EdgeFunctionDeps {
 export function createHandler(deps: EdgeFunctionDeps) {
   return async function handleRequest(req: Request): Promise<Response> {
     try {
+      if (req.method !== "POST") return jsonError("Method not allowed", 405);
+
       const GROQ_KEY = deps.env.get("GROQ_API_KEY");
       if (!GROQ_KEY) {
         return new Response(JSON.stringify({ error: "Server configuration error" }), {
@@ -95,8 +144,12 @@ export function createHandler(deps: EdgeFunctionDeps) {
         });
       }
 
-      const body = await req.json();
+      const { body, error: bodyError } = await readBody(req);
+      if (bodyError) return bodyError;
       const { type, content, entry_id } = body;
+      const invalidField = findInvalidField(body);
+      if (invalidField) return jsonError(`Invalid field: ${invalidField}`, 400);
+      if (typeof content === "string" && content.length > MAX_CONTENT_CHARS) return jsonError("Content too long", 413);
       const scopes = await loadConsent(supabase, user.id);
       const sentiment = scopes.sentiment ? body.sentiment : "Neutral";
       const sentiment_score = scopes.sentiment ? body.sentiment_score : null;
@@ -137,6 +190,15 @@ export function createHandler(deps: EdgeFunctionDeps) {
             status: 400, headers: { "Content-Type": "application/json" }
           });
         }
+
+        if (typeof goal_id !== "string" || !UUID_PATTERN.test(goal_id)) return jsonError("Invalid goal_id", 400);
+        if (!isAbsent(custom_text) && (typeof custom_text !== "string" || custom_text.length > 200)) {
+          return jsonError("Invalid custom_text", 400);
+        }
+
+        const { data: allowed, error: limitError } = await supabase.rpc("consume_rate_limit");
+        if (limitError) return jsonError("Rate limiter unavailable", 503);
+        if (!allowed) return jsonError("Too many requests", 429);
 
         const { data: goalRow, error: goalFetchError } = await supabase
           .from("user_goals")
