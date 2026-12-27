@@ -62,6 +62,23 @@ input[type=range]{width:100%}
     <div class="options" id="emotions"></div>
     <label for="stress">Stress level: <strong id="stressVal">5</strong> / 10</label>
     <input type="range" id="stress" min="0" max="10" value="5">
+    <label for="frequency">How often do you want to reflect?</label>
+    <select id="frequency">
+      <option value="">Not set</option>
+      <option>Daily</option>
+      <option>Several times a week</option>
+      <option>Weekly</option>
+      <option>Only when needed</option>
+    </select>
+    <label for="preferredTime">When do you usually reflect?</label>
+    <select id="preferredTime">
+      <option value="">Not set</option>
+      <option>Morning</option>
+      <option>Afternoon</option>
+      <option>Night</option>
+      <option>Late Night</option>
+    </select>
+    <label class="check"><input type="checkbox" id="emailReminders">Email me reminders on this schedule</label>
     <label>Features</label>
     <div id="features"></div>
     <button type="button" class="btn filled" id="saveProfile" disabled>Save changes</button>
