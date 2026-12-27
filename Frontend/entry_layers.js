@@ -121,7 +121,6 @@ window.MindNookEntryLayers = (function () {
       layer3_temporal: consent.temporal && consent.sentiment ? temporalTrend : null,
       layer4_goal: consent.goal_inference ? goalAlignment : null,
       layer5_action: utilityScore || null,
-      layer5_breakdown: utilityScore?.breakdown || null,
     };
   }
 
@@ -146,5 +145,34 @@ window.MindNookEntryLayers = (function () {
     return response.ok ? response.json() : null;
   }
 
-  return { requestAnalysis, applyConsent, compute, toColumns, enrich };
+  function canEnrich(consent) {
+    return !!(consent.pragmatic || consent.goal_inference);
+  }
+
+  async function enrichAndTrack({ supabaseClient, userId, ...request }) {
+    if (!canEnrich(request.consent)) return null;
+    let enriched = null;
+    try {
+      enriched = await enrich(request);
+    } catch (e) {
+      console.warn('Enrichment failed:', e);
+    }
+    const succeeded = !!enriched?.layer5_action && enriched.saved !== false;
+    if (!succeeded) {
+      try {
+        const { error } = await supabaseClient
+          .from('journal_entries')
+          .update({ layer_enrichment_status: 'failed' })
+          .eq('id', request.entryId)
+          .eq('user_id', userId)
+          .eq('layer_enrichment_status', 'pending');
+        if (error) console.warn('Could not record the enrichment failure:', error.message);
+      } catch (e) {
+        console.warn('Could not record the enrichment failure:', e);
+      }
+    }
+    return { succeeded, data: enriched };
+  }
+
+  return { requestAnalysis, applyConsent, compute, toColumns, enrich, canEnrich, enrichAndTrack };
 })();
