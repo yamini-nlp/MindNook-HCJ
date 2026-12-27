@@ -30,6 +30,57 @@ let pi=0;
 function rotatePrompt(){const el=document.getElementById('ctaPrompt');el.style.opacity=0;setTimeout(()=>{el.textContent=prompts[pi%prompts.length];pi++;el.style.transition='opacity .6s';el.style.opacity=1;},400);}
 setInterval(rotatePrompt,4200);
 
+const DAILY_PROMPTS=[
+"What did today ask of you that you didn't expect?",
+'What gave you energy today, and what drained it?',
+'Which moment from today would you like to remember?',
+'What are you avoiding, and what makes it hard to face?',
+'Who were you grateful for this week, and why?',
+'What would you tell a friend who had your day?',
+'What felt heavier than it should have?',
+'Where did you surprise yourself recently?',
+'What do you need more of right now?',
+'What did you learn about yourself this week?',
+'Which worry turned out smaller than it looked?',
+'What boundary would make tomorrow easier?',
+'What are you quietly proud of?',
+'What question keeps returning to you?'
+];
+function renderDailyPrompt(){
+  const now=new Date();
+  const dayNumber=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
+  document.getElementById('dailyPrompt').textContent=`"${DAILY_PROMPTS[dayNumber%DAILY_PROMPTS.length]}"`;
+}
+renderDailyPrompt();
+
+const REMINDER_DAYS={'Daily':'Every day','Several times a week':'Mon · Wed · Fri','Weekly':'Sunday'};
+const REMINDER_TIMES={'Morning':'8:00 AM','Afternoon':'2:00 PM','Night':'9:00 PM','Late Night':'11:00 PM'};
+
+function reminderRow(label,value){
+  const row=window.mnEl('div','reminder-row');
+  row.append(window.mnEl('div','rr-text',label),window.mnEl('div','rr-time',value));
+  return row;
+}
+
+async function renderReminders(userId){
+  const list=document.getElementById('reminderList');
+  const{data,error}=await sb.from('user_preferences').select('*').eq('user_id',userId).maybeSingle();
+  if(error){list.replaceChildren(window.mnEl('div','rr-text','Could not load reminders.'));return;}
+  if(data?.feature_settings?.reminders===false){list.replaceChildren(window.mnEl('div','rr-text','Reminders are turned off.'));return;}
+  const days=REMINDER_DAYS[data?.journaling_frequency];
+  if(!days){list.replaceChildren(window.mnEl('div','rr-text','No reminder schedule set.'));return;}
+  const time=REMINDER_TIMES[data.preferred_time]||REMINDER_TIMES.Night;
+  list.replaceChildren(
+    reminderRow(days,time),
+    reminderRow('Email',data.email_reminders?'On':'Off')
+  );
+  const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if(timezone&&data.timezone!==timezone){
+    const{error:zoneError}=await sb.from('user_preferences').update({timezone}).eq('user_id',userId);
+    if(zoneError)console.warn('Could not save your time zone:',zoneError.message);
+  }
+}
+
 function setBar(id,pct){setTimeout(()=>{const el=document.getElementById(id);if(el)el.style.width=Math.min(100,Math.max(0,pct))+'%';},600);}
 
 function sentimentScore(s){if(!s)return 50;const l=s.toLowerCase();if(l.includes('positive'))return 78;if(l.includes('negative'))return 22;return 50;}
@@ -318,6 +369,7 @@ async function initDashboard(){
   if(window.MindNookBaseline){
     await window.MindNookBaseline.syncGoalsFromSupabase(sb,user.id);
   }
+  renderReminders(user.id).catch(e=>console.warn('Could not load reminders:',e));
 
   const{data:entries,error}=await sb.from('journal_entries').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(50);
   if(error){console.error(error);document.getElementById('bannerText').textContent='Could not load your entries. Please refresh and try again.';return;}
