@@ -216,7 +216,7 @@ body{background:var(--bg);font-family:'DM Sans',sans-serif;color:var(--text);min
         </div>
     </div>
     <div class="panel full-row timeline-panel">
-        <div class="panel-header"><h2>Monthly Emotional Timeline</h2><p>Navigate entries by month — colour reflects overall sentiment</p></div>
+        <div class="panel-header"><h2>Monthly Emotional Timeline</h2><p>All your recent months, whatever period is selected above. Colour reflects overall sentiment</p></div>
         <div class="timeline-body">
             <div class="month-timeline" id="month-timeline"></div>
             <div class="divider" style="margin-top:20px"></div>
@@ -242,7 +242,6 @@ body{background:var(--bg);font-family:'DM Sans',sans-serif;color:var(--text);min
 <div style="height:60px"></div>
 <script>
 const SUPABASE_URL=window._env.SUPABASE_URL;
-const SUPABASE_ANON_KEY=window._env.SUPABASE_ANON_KEY;
 const sb=window.__sb;
 
 let moodLineChartInst=null,moodBarChartInst=null,toneChartInst=null,radarChartInst=null,trendMiniInst=null;
@@ -250,6 +249,7 @@ let allEntries=[];
 let entries=[];
 let currentUser=null;
 let currentPeriod='7d';
+let moodTrackingOff=false;
 
 function themeVar(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim();}
 
@@ -266,14 +266,9 @@ function sentimentScore(e){
     return window.MindNookBaseline.computeNumericSentimentScore(e);
 }
 
-const NEGATION_WORDS=window.MindNookSentiment.NEGATION;
-
-function hasNegationBefore(words,index){
-    for(let i=Math.max(0,index-3);i<index;i++){
-        const w=words[i].toLowerCase().replace(/[^a-z']/g,'');
-        if(NEGATION_WORDS.has(w))return true;
-    }
-    return false;
+function plainText(html){
+    const spaced=String(html||'').replace(/<\/(p|div|li|h[1-6])>|<br\s*\/?>/gi,'. $&');
+    return new DOMParser().parseFromString(spaced,'text/html').body.textContent||'';
 }
 
 function computeEmotionIntensity(data){
@@ -285,10 +280,9 @@ function computeEmotionIntensity(data){
     const sadWords=new Set(['sad','melancholy','sorrow','grief','lonely','hurt','pain','broken','tears','cry','empty','heavy','dark','miss','regret','shame','guilt','numb','hopeless','depressed','suffering','anguish','despair','desolate','mourning','lamenting','heartbroken','miserable','wretched','gloomy','downcast','discouraged','defeated','dejected','disheartened','forlorn','bereft','abandoned','neglected','forgotten','isolated','alienated','worthless','useless','helpless','powerless','trapped','stuck']);
 
     data.forEach(e=>{
-        const words=(e.emotion_words||[]);
-        const allWords=words.map(w=>w.toLowerCase());
-        allWords.forEach((w,i)=>{
-            const negated=hasNegationBefore(allWords,i);
+        const text=plainText(e.content);
+        (e.emotion_words||[]).map(w=>w.toLowerCase()).forEach(w=>{
+            const negated=window.MindNookSentiment.isNegatedInText(text,w);
             if(!negated){
                 if(posWords.has(w))emotionMap.Joy++;
                 if(calmWords.has(w))emotionMap.Calm++;
@@ -451,6 +445,9 @@ function buildHeatmap(data){
         dateMap[ds].push(e);
     });
     const today=new Date();
+    const first=new Date(today);
+    first.setDate(today.getDate()-27);
+    for(let i=0;i<(first.getDay()+6)%7;i++)grid.appendChild(document.createElement('div'));
     for(let i=27;i>=0;i--){
         const d=new Date(today);
         d.setDate(today.getDate()-i);
@@ -547,7 +544,7 @@ function buildMonthTimeline(data){
         col.className='month-col';
         col.innerHTML=`<div class="month-name">${month.split(' ')[0]}</div><div class="month-dots"></div>`;
         const dotsWrap=col.querySelector('.month-dots');
-        monthEntries.slice(0,4).forEach((e,idx)=>{
+        monthEntries.slice(-4).forEach((e,idx)=>{
             const dot=document.createElement('div');
             dot.className='mdot';
             const score=sentimentScore(e);
@@ -609,7 +606,7 @@ function switchMoodChart(btn,type){
     document.getElementById('mood-heatmap-wrap').style.display='none';
     if(type==='line'){document.getElementById('mood-line-wrap').style.display='block';if(moodLineChartInst)moodLineChartInst.update();}
     else if(type==='bar'){document.getElementById('mood-bar-wrap').style.display='block';buildMoodBarChart(entries);}
-    else{document.getElementById('mood-heatmap-wrap').style.display='block';buildHeatmap(entries);}
+    else{document.getElementById('mood-heatmap-wrap').style.display='block';buildHeatmap(allEntries);}
 }
 
 function switchGrowthView(btn,view){
@@ -626,8 +623,8 @@ function switchGrowthView(btn,view){
 function renderAll(){
     updateStatsStrip(entries);
     buildMoodLineChart(entries);
-    buildHeatmap(entries);
-    buildMonthTimeline(entries);
+    buildHeatmap(allEntries);
+    buildMonthTimeline(allEntries);
     buildTrendMini(entries);
     renderEmotionTags(entries);
     renderGrowthMetrics(computeGrowthMetrics(entries));
@@ -645,6 +642,7 @@ async function updateTrendCard(){
     if(window.MindNookBaseline&&currentUser&&entries.length>=3){
         const trend=await window.MindNookBaseline.classifyTemporalTrend([...entries].reverse(),{supabaseUrl:SUPABASE_URL,accessToken:window.__session?.access_token,userId:currentUser.id,mode:'read'});
         injectTrendCard(trend,currentUser.id);
+        if(moodTrackingOff)window.mnMarkFeatureOff(document.getElementById('trendCard'),'Longitudinal mood tracking');
     }else{
         const existing=document.getElementById('trendCard');
         if(existing)existing.remove();
@@ -750,6 +748,20 @@ async function init(){
     }
 
     await applyPeriodFilter(currentPeriod);
+    await applyFeatureSettings();
+}
+
+async function applyFeatureSettings(){
+    const features=await window.mnGetFeatures();
+    const panels=document.querySelectorAll('.main-grid > .panel:not(#trendCard)');
+    if(!features.mood_tracking){
+        window.mnMarkFeatureOff(panels[0],'Longitudinal mood tracking');
+        window.mnMarkFeatureOff(document.querySelector('.timeline-panel'),'Longitudinal mood tracking');
+        const trendCard=document.getElementById('trendCard');
+        if(trendCard)window.mnMarkFeatureOff(trendCard,'Longitudinal mood tracking');
+        moodTrackingOff=true;
+    }
+    if(!features.vocab_growth)window.mnMarkFeatureOff(panels[1],'Vocabulary and writing growth');
 }
 
 if(window.__authReady){init();}
