@@ -43,6 +43,22 @@ window.MindNookSentiment = (function () {
     };
   }
 
-  return { POSITIVE, NEGATIVE, NEGATION, tokenise, countTone };
+  function isNegatedInText(text, word) {
+    const target = String(word || '').toLowerCase().replace(/[^a-z]/g, '');
+    if (!target) return false;
+    let seen = 0;
+    let negated = 0;
+    String(text || '').toLowerCase().replace(/['’‘]/g, '').split(/[.!?;,\n]|\bbut\b/).forEach(clause => {
+      const words = clause.split(/[^a-z]+/).filter(Boolean);
+      words.forEach((current, i) => {
+        if (current !== target) return;
+        seen++;
+        if (words.slice(Math.max(0, i - 3), i).some(isNegationWord)) negated++;
+      });
+    });
+    return seen > 0 && negated === seen;
+  }
+
+  return { POSITIVE, NEGATIVE, NEGATION, tokenise, countTone, isNegatedInText };
 })();
 if (typeof module !== 'undefined' && module.exports) { module.exports = window.MindNookSentiment; }
