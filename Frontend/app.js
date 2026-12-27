@@ -1,80 +1,80 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
-import { enforceRateLimit, fetchAllRows, withCors } from "../_shared/common.ts";
+if (typeof window === 'undefined') { global.window = global; }
+window.MindNookHistory = (function () {
+  const PAGE_SIZE = 1000;
 
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
-Deno.serve(withCors(async (req) => {
-  try {
-    const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-    const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-
-    const authHeader = req.headers.get("Authorization") || "";
-    const token = authHeader.replace("Bearer ", "").trim();
-    if (!token || token === ANON_KEY) {
-      return jsonResponse({ error: "Unauthorized" }, 401);
+  async function fetchRows(userId, columns, limit) {
+    const rows = [];
+    while (rows.length < limit) {
+      const { data, error } = await window.__sb
+        .from('journal_entries')
+        .select(columns)
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .range(rows.length, Math.min(rows.length + PAGE_SIZE, limit) - 1);
+      if (error) throw error;
+      if (!data || !data.length) break;
+      rows.push(...data);
     }
-
-    const userClient = createClient(SUPABASE_URL, ANON_KEY, {
-      global: { headers: { Authorization: authHeader } },
-    });
-
-    const { data: userData, error: userError } = await userClient.auth.getUser();
-    if (userError || !userData?.user) {
-      return jsonResponse({ error: "Unauthorized" }, 401);
-    }
-    const userId = userData.user.id;
-
-    const limited = await enforceRateLimit(userClient, "user-history");
-    if (limited) return limited;
-
-    let limit = 50;
-    try {
-      const body = await req.json();
-      if (body && Number.isFinite(body.limit)) {
-        limit = Math.max(1, Math.min(100000, Math.floor(body.limit)));
-      }
-    } catch (_e) {
-      limit = 50;
-    }
-
-    const { data: scopeRow, error: scopeError } = await userClient
-      .from("user_consent_scopes")
-      .select("sentiment")
-      .eq("user_id", userId)
-      .maybeSingle();
-    const sentimentAllowed = !scopeError && (!scopeRow || scopeRow.sentiment !== false);
-
-    const { data, error } = await fetchAllRows(
-      (from, to) => userClient.rpc("get_user_history", { uid: userId, lim: limit }).range(from, to),
-      limit,
-    );
-    if (error) {
-      return jsonResponse({ error: "Failed to load history" }, 500);
-    }
-
-    const history = data.map((row: { x: number; t: string; s: number | null; m: Record<string, unknown>; entry: Record<string, unknown> }) => {
-      const entry = { ...(row.entry || {}) };
-      if (!sentimentAllowed) {
-        delete entry.sentiment_score;
-        delete entry.sentiment_baseline_delta;
-      }
-      return {
-        ...entry,
-        x: row.x,
-        t: row.t,
-        s: sentimentAllowed ? row.s : null,
-        m: row.m || {},
-      };
-    });
-
-    return jsonResponse({ history });
-  } catch (err) {
-    console.error("user-history failed:", err);
-    return jsonResponse({ error: "Unexpected server error" }, 500);
+    return rows;
   }
-}));
+
+  async function getHistory(userId, limit = 50) {
+    try {
+      const token = await window.mnAccessToken();
+      if (!token) throw new Error('no_session');
+      const response = await fetch(`${window._env.SUPABASE_URL}/functions/v1/user-history`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ limit }),
+      });
+      if (!response.ok) throw new Error('history_failed');
+      const data = await response.json();
+      return data.history || [];
+    } catch (e) {
+      console.warn('History service unavailable, reading entries directly:', e);
+      const consent = await window.mnGetConsent();
+      const rows = await fetchRows(userId, '*', limit);
+      if (!consent.sentiment) {
+        rows.forEach(row => {
+          delete row.sentiment_score;
+          delete row.sentiment_baseline_delta;
+        });
+      }
+      return rows;
+    }
+  }
+
+  async function getEntryDates(userId) {
+    try {
+      return await fetchRows(userId, 'created_at', Infinity);
+    } catch (e) {
+      console.warn('Could not load entry dates:', e);
+      return null;
+    }
+  }
+
+  function computeStreak(entries) {
+    const days = new Set((entries || []).map(e => new Date(e.created_at || e.t).toDateString()));
+    const cursor = new Date();
+    cursor.setHours(12, 0, 0, 0);
+    if (!days.has(cursor.toDateString())) cursor.setDate(cursor.getDate() - 1);
+    let streak = 0;
+    while (days.has(cursor.toDateString())) {
+      streak++;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return streak;
+  }
+
+  function buildEntryMetadata({ mode, wordCount } = {}) {
+    return {
+      mode: mode || 'journal',
+      word_count: wordCount || 0,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      local_hour: new Date().getHours(),
+    };
+  }
+
+  return { getHistory, getEntryDates, computeStreak, buildEntryMetadata };
+})();
+if (typeof module !== 'undefined' && module.exports) { module.exports = window.MindNookHistory; }
