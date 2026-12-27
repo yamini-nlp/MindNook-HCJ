@@ -95,23 +95,56 @@ function setEmptySidebar(){
   document.getElementById('themeTags').innerHTML='<span class="theme-tag neu">No themes yet</span>';
 }
 
+function mean(values){return values.reduce((a,b)=>a+b,0)/values.length;}
+
+function signed(value,digits){
+  const rounded=Number(value.toFixed(digits));
+  return(rounded>0?'+':'')+rounded.toFixed(digits);
+}
+
+function describeStability(chronological){
+  const scores=chronological.filter(e=>window.MindNookBaseline.hasMood(e)).map(e=>window.MindNookBaseline.computeNumericSentimentScore(e));
+  if(scores.length<4)return{value:'—',detail:'Needs 4 rated entries'};
+  const average=mean(scores);
+  const variance=mean(scores.map(s=>(s-average)**2));
+  const half=Math.floor(scores.length/2);
+  const change=mean(scores.slice(-half))-mean(scores.slice(0,half));
+  const deviation=Math.sqrt(variance);
+  return{
+    value:deviation<10?'Steady':deviation<20?'Variable':'Volatile',
+    detail:`Variance ${variance.toFixed(0)} · mood ${signed(change,1)} vs earlier`
+  };
+}
+
+function describeVocabulary(chronological){
+  const values=chronological.map(e=>parseFloat(e.lexical_diversity)).filter(v=>v>0);
+  if(values.length<4)return{value:'—',detail:'Needs 4 analysed entries'};
+  const half=Math.floor(values.length/2);
+  const earlier=mean(values.slice(0,half));
+  const recent=mean(values.slice(-half));
+  return{
+    value:signed(recent-earlier,2),
+    detail:`Lexical diversity ${earlier.toFixed(2)} → ${recent.toFixed(2)}`
+  };
+}
+
 function buildSidebar(entries,totalCount,entryDates){
   const resolvedTotal=typeof totalCount==='number'?totalCount:entries.length;
   const sentiments=entries.map(e=>e.sentiment).filter(Boolean);
   const posCount=sentiments.filter(s=>s==='Positive').length;
-  const negCount=sentiments.filter(s=>s==='Negative').length;
   const moodPct=sentiments.length?Math.round(posCount/sentiments.length*100):0;
   const streak=window.MindNookHistory.computeStreak(entryDates||entries);
-  const stability=posCount>=negCount?'Stable':'Volatile';
-  const avgLex=parseFloat((entries.reduce((a,e)=>a+(parseFloat(e.lexical_diversity)||0),0)/entries.length).toFixed(2));
+  const chronological=[...entries].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+  const stability=describeStability(chronological);
+  const vocabulary=describeVocabulary(chronological);
   document.getElementById('ctx-mood').innerText=moodPct+'%';
   document.getElementById('ctx-mood-sub').innerText=moodPct>60?'Positive trend':'Room to grow';
   document.getElementById('ctx-streak').innerText=streak;
   document.getElementById('ctx-streak-sub').innerText=streak>0?`${streak} day${streak>1?'s':''} in a row`:'Write today to start';
-  document.getElementById('ctx-stability').innerText=stability;
-  document.getElementById('ctx-stability-sub').innerText=`${entries.length} recent entries analyzed`;
-  document.getElementById('ctx-vocab').innerText=avgLex||'—';
-  document.getElementById('ctx-vocab-sub').innerText='Lexical diversity score';
+  document.getElementById('ctx-stability').innerText=stability.value;
+  document.getElementById('ctx-stability-sub').innerText=stability.detail;
+  document.getElementById('ctx-vocab').innerText=vocabulary.value;
+  document.getElementById('ctx-vocab-sub').innerText=vocabulary.detail;
   document.getElementById('ctx-entries').innerText=resolvedTotal;
   document.getElementById('ctx-entries-sub').innerText='Total reflections';
   const allEmotionWords=entries.flatMap(e=>{try{return Array.isArray(e.emotion_words)?e.emotion_words:(JSON.parse(e.emotion_words||'[]'));}catch{return[];}});
