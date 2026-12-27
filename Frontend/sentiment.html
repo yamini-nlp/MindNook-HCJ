@@ -254,7 +254,6 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
 <script src="crisis_banner.js"></script>
 <script>
 const SUPABASE_URL=window._env.SUPABASE_URL;
-const ANON=window._env.SUPABASE_ANON_KEY;
 
 
 
@@ -341,9 +340,11 @@ async function fetchContent(a,jtext){
         return;
     }
     try{
+        const token=await window.mnAccessToken();
+        if(!token)throw new Error('no_session');
         const r=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
             method:'POST',
-            headers:{'Content-Type':'application/json','Authorization':window.__authHeader||'Bearer '+ANON},
+            headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},
             body:JSON.stringify({text:jtext,mode:type,sentiment:consent.sentiment?a.sentiment||'Neutral':'Neutral'})
         });
         if(!r.ok)throw new Error('content_failed');
