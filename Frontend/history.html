@@ -255,11 +255,31 @@ byId('entry-editor').hidden=!on;
 byId('entry-edit').hidden=on;
 byId('entry-save').hidden=!on;
 }
+function renderInsights(entry){
+let box=byId('entry-insights');
+if(!box){
+box=window.mnEl('div','entry-status');
+box.id='entry-insights';
+byId('entry-body').insertAdjacentElement('afterend',box);
+}
+const suggestions=Array.isArray(entry.lexical_feedback)?entry.lexical_feedback.filter(v=>typeof v==='string'&&v):[];
+const enrichment={pending:'Not finished',complete:'Complete'}[entry.layer_enrichment_status];
+const rows=[
+['Summary',entry.progress_summary],
+['Grammar (AI estimate)',entry.grammar_trend],
+['Vocabulary (AI estimate)',entry.vocabulary_trend],
+['Vocabulary suggestions',suggestions.join('; ')],
+['Deeper analysis',enrichment]
+].filter(row=>row[1]);
+if(rows.length&&(entry.metadata||entry.m||{}).analysis_stale)rows.unshift(['Note','These results describe the text before your last edit.']);
+box.replaceChildren(...rows.map(([label,value])=>window.mnEl('p','',`${label}: ${value}`)));
+}
 function openEntry(entry){
 currentEntry=entry;
 const d=formatDate(entry.created_at);
 byId('entry-title').textContent=`${d.main}, ${d.sub}`;
 byId('entry-body').textContent=entryText(entry.content);
+renderInsights(entry);
 byId('entry-status').textContent='';
 setEditing(false);
 modal.showModal();
@@ -338,6 +358,7 @@ window.mnStore.setItem('mindnook_last_entry_sentiment',result.analysis.sentiment
 saveButton.disabled=false;
 if(currentEntry===entry){
 byId('entry-body').textContent=text;
+renderInsights(entry);
 byId('entry-status').textContent=result?'Saved and reanalyzed.':'Saved and marked as edited. Mood and analysis still reflect the original text.';
 setEditing(false);
 }
