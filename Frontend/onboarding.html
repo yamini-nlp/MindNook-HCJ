@@ -227,11 +227,11 @@ h1 em{font-style:italic;color:var(--gold2);font-weight:400;}
       <h1>Customise your <em>experience.</em></h1>
       <p class="sub">Shape how MindNook works for you.</p>
       <div class="toggle-list">
-        <div class="toggle-row"><span class="toggle-label">Journaling reminders</span><div class="toggle-switch on" onclick="toggleSwitch(this)"><div class="toggle-knob"></div></div></div>
-        <div class="toggle-row"><span class="toggle-label">Weekly emotional summaries</span><div class="toggle-switch on" onclick="toggleSwitch(this)"><div class="toggle-knob"></div></div></div>
-        <div class="toggle-row"><span class="toggle-label">Longitudinal mood tracking</span><div class="toggle-switch" onclick="toggleSwitch(this)"><div class="toggle-knob"></div></div></div>
-        <div class="toggle-row"><span class="toggle-label">Vocabulary &amp; writing growth</span><div class="toggle-switch" onclick="toggleSwitch(this)"><div class="toggle-knob"></div></div></div>
-        <div class="toggle-row"><span class="toggle-label">Reflect AI recommendations</span><div class="toggle-switch on" onclick="toggleSwitch(this)"><div class="toggle-knob"></div></div></div>
+        <div class="toggle-row"><span class="toggle-label">Journaling reminders</span><div class="toggle-switch on" id="feature-reminders" onclick="toggleSwitch(this)"><div class="toggle-knob"></div></div></div>
+        <div class="toggle-row"><span class="toggle-label">Weekly emotional summaries</span><div class="toggle-switch on" id="feature-weekly_summary" onclick="toggleSwitch(this)"><div class="toggle-knob"></div></div></div>
+        <div class="toggle-row"><span class="toggle-label">Longitudinal mood tracking</span><div class="toggle-switch on" id="feature-mood_tracking" onclick="toggleSwitch(this)"><div class="toggle-knob"></div></div></div>
+        <div class="toggle-row"><span class="toggle-label">Vocabulary &amp; writing growth</span><div class="toggle-switch on" id="feature-vocab_growth" onclick="toggleSwitch(this)"><div class="toggle-knob"></div></div></div>
+        <div class="toggle-row"><span class="toggle-label">Reflect AI recommendations</span><div class="toggle-switch on" id="feature-recommendations" onclick="toggleSwitch(this)"><div class="toggle-knob"></div></div></div>
       </div>
       <div class="intervention-section">
         <div class="slider-label">AI Insight Sensitivity</div>
@@ -258,17 +258,12 @@ h1 em{font-style:italic;color:var(--gold2);font-weight:400;}
       <h1 style="text-align:center;">Your reflective space <em>is ready.</em></h1>
       <div class="divider"></div>
       <div class="summary-card">
-        <ul class="summary-list">
-          <li>Monitor emotional patterns over time</li>
-          <li>Analyse vocabulary growth and expression</li>
-          <li>Detect stress indicators early</li>
-          <li>Generate reflective AI insights per entry</li>
-          <li>Track writing consistency and depth</li>
-        </ul>
+        <ul class="summary-list" id="summaryList"></ul>
+        <div class="intervention-pills" id="summaryPills"></div>
       </div>
       <div class="ai-message">
         <div class="ai-tag">Reflect AI · Personalisation</div>
-        <div class="ai-text">You appear focused on emotional clarity and personal growth. Your dashboard will prioritise mood tracking and longitudinal insights tailored to your writing rhythm.</div>
+        <div class="ai-text" id="summaryText"></div>
       </div>
       <button class="enter-btn" id="enterBtn" onclick="enterMindNook()">
         Enter MindNook
@@ -294,7 +289,6 @@ h1 em{font-style:italic;color:var(--gold2);font-weight:400;}
   });
 })();
 const SUPABASE_URL=window._env.SUPABASE_URL;
-const SUPABASE_ANON_KEY=window._env.SUPABASE_ANON_KEY;
 const sb=window.__sb;
 
 let current=1;
@@ -326,6 +320,7 @@ function goTo(n){
   setTimeout(()=>{
     prev.classList.remove('active');
     current=n;
+    if(n===total)renderSummary();
     const next=document.getElementById('step'+current);
     next.classList.add('active');
     setTimeout(()=>next.classList.add('visible'),20);
@@ -344,6 +339,29 @@ function togglePill(el,group){
 }
 function toggleSwitch(el){el.classList.toggle('on');}
 function updateStress(v){document.getElementById('stressVal').textContent=v;}
+
+function selectedTexts(selector){return [...document.querySelectorAll(selector)].map(el=>el.textContent.trim());}
+function readFeatureSettings(){
+  return Object.fromEntries(window.mnFeatureKeys.map(key=>[key,document.getElementById('feature-'+key).classList.contains('on')]));
+}
+
+function renderSummary(){
+  const goals=selectedTexts('.goal-card.selected .gc-title');
+  const emotions=selectedTexts('.chip.selected');
+  const frequency=selectedTexts('.pill-select.selected[onclick*="\'freq\'"]')[0];
+  const time=selectedTexts('.pill-select.selected[onclick*="\'time\'"]')[0];
+  const features=readFeatureSettings();
+  const featureLabels={reminders:'Show in-app journaling reminders',weekly_summary:'Show a weekly emotional summary',mood_tracking:'Track your mood over time',vocab_growth:'Follow vocabulary and writing growth',recommendations:'Offer AI recommendations'};
+  const lines=window.mnFeatureKeys.filter(key=>features[key]).map(key=>featureLabels[key]);
+  if(!lines.length)lines.push('Keep a private journal with the extras turned off');
+  document.getElementById('summaryList').replaceChildren(...lines.map(line=>window.mnEl('li','',line)));
+  document.getElementById('summaryPills').replaceChildren(...[...goals,...emotions].map(text=>window.mnEl('span','pill-select selected',text)));
+  const sentences=[goals.length?`You chose to focus on: ${goals.join(', ').toLowerCase()}.`:'You have not picked a goal yet. You can add one any time in Profile & Goals.'];
+  if(emotions.length)sentences.push(`Recently you have felt ${emotions.join(', ').toLowerCase()}.`);
+  sentences.push(`Stress level: ${document.getElementById('stressSlider').value}/10.`);
+  if(frequency)sentences.push(`You plan to reflect ${frequency.toLowerCase()}${time?', usually in the '+time.toLowerCase():''}.`);
+  document.getElementById('summaryText').textContent=sentences.join(' ');
+}
 
 async function enterMindNook(){
   const countryVal=document.getElementById('countrySelect')?.value||'';
@@ -412,6 +430,7 @@ async function enterMindNook(){
       initial_emotions:selectedEmotions,
       stress_level:stressVal,
       journaling_frequency:journalingFrequency,
+      feature_settings:readFeatureSettings(),
       preferred_time:preferredTime,
       cfp_weight:wizardValues.cfp,
       cfn_weight:wizardValues.cfn,
