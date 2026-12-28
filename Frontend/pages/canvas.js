@@ -183,8 +183,8 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
                 };
             }
 
-            const Parchment=Quill.import('parchment');
-            const FontClass=new Parchment.Attributor.Class('font','ql-font',{scope:Parchment.Scope.INLINE,whitelist:Object.keys(FONT_MAP)});
+            const FontClass=Quill.import('formats/font');
+            FontClass.whitelist=Object.keys(FONT_MAP);
             Quill.register(FontClass,true);
 
             const Size=Quill.import('formats/size');
@@ -283,8 +283,11 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
                 try{
                     analysis=await window.MindNookEntryLayers.requestAnalysis(SUPABASE_URL,session.access_token,textContent);
                     if(analysis.safety&&!localRisk){handleAcuteRisk({confidence:0.8});}
+                    else if(analysis.safetyUnknown&&!localRisk){window.MindNookCrisisBanner?.renderSupportNote();}
                     if(analysis.truncated){showToast(`AI analysis used only the first ${analysis.analysisLimit.toLocaleString()} characters. Your full entry is saved.`,{warn:true,duration:6000});}
                 }catch(err){
+                    if(err.safety&&!localRisk){handleAcuteRisk({confidence:0.8});}
+                    else if(err.safetyUnknown!==false&&!localRisk){window.MindNookCrisisBanner?.renderSupportNote();}
                     analysis=localAnalysis(textContent);
                 }
 
@@ -317,6 +320,8 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
                     const{data,error}=await supabaseClient.from('journal_entries').insert([insertPayload]).select();
                     if(error)throw error;
                     if(data&&data[0]){
+                        analysis.createdAt=data[0].created_at||insertPayload.created_at;
+                        mnStore.setItem('latestAnalysis',JSON.stringify(analysis));
                         savedEntryId=data[0].id;
                         mnStore.setItem('mindnook_last_entry_id',savedEntryId);
                         try{

@@ -10,6 +10,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.9/dist/jspdf.plugin.autotable.min.js" integrity="sha384-A77YsHWitrPuAj8E0AuB033EXzymUxIajnWKPzrrzqFoYYSCEpFennDUjMG2R1L3" crossorigin="anonymous"></script>
+<script src="pdf_unicode.js"></script>
 <script src="env.js"></script>
 <script src="auth.js"></script>
 <script src="a11y_utils.js"></script>
@@ -116,10 +117,8 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
   </div>
 
   <div class="pcard">
-    <h2>Goals and autonomy</h2>
-    <p class="pcard-sub">Choose how sure MindNook must be before treating an inferred goal as yours, and how strongly it should avoid intrusive responses.</p>
-    <label class="toggle-label" for="tauGoal">Ask me to confirm goals below this confidence: <strong id="tauGoalVal">0.60</strong></label>
-    <input type="range" id="tauGoal" min="0" max="1" step="0.05" value="0.6" style="width:100%;margin:8px 0 18px;">
+    <h2>Autonomy</h2>
+    <p class="pcard-sub">Choose how strongly MindNook should avoid intrusive responses.</p>
     <label class="toggle-label" for="autonomyPref">Preference for autonomy (higher means a lighter touch): <strong id="autonomyPrefVal">0.50</strong></label>
     <input type="range" id="autonomyPref" min="0" max="1" step="0.05" value="0.5" style="width:100%;margin:8px 0 18px;">
     <button class="pbtn" id="prefSaveBtn" disabled>Save preferences</button>
@@ -128,7 +127,7 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
 
   <div class="pcard">
     <h2>Export your data</h2>
-    <p class="pcard-sub">Download a readable PDF summary, or a JSON file with every stored field, including the full analysis for each entry. Use JSON if you write in a non-Latin script, because the PDF cannot display it reliably.</p>
+    <p class="pcard-sub">Download a readable PDF summary, or a JSON file with every stored field, including the full analysis for each entry. Non-Latin text appears in the PDF as pictures, so use JSON if you need to search or copy it.</p>
     <button class="pbtn filled" id="exportBtn" data-onclick="privacy_center-1">Download summary (PDF)</button>
     <button class="pbtn" id="exportJsonBtn">Download all data (JSON)</button>
     <div class="status-line" id="exportStatus"></div>

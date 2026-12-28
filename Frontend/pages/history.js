@@ -229,8 +229,11 @@ saveButton.disabled=true;
 const flagged=await screenEdit(text,user.id);
 byId('entry-status').textContent='Reanalyzing your entry…';
 let result=null;
-try{result=await reanalyzeEntry(entry,text,user);}catch(e){console.warn('Reanalysis failed:',e);}
-if(!flagged&&result&&result.analysis.safety)await screenEdit(text,user.id,true);
+let failure=null;
+try{result=await reanalyzeEntry(entry,text,user);}catch(e){failure=e;console.warn('Reanalysis failed:',e);}
+const risk=result?result.analysis:failure;
+if(!flagged&&risk?.safety)await screenEdit(text,user.id,true);
+else if(!flagged&&risk?.safetyUnknown)await window.MindNookCrisisBanner.renderSupportNote();
 const metadata={...(entry.metadata||{}),edited_at:new Date().toISOString(),analysis_stale:!result};
 const changes={
 ...(result?result.columns:{}),
@@ -268,6 +271,10 @@ if(!user||!currentEntry||!window.confirm('Delete this entry permanently?'))retur
 const id=currentEntry.id;
 const{data,error}=await sb.from('journal_entries').delete().eq('id',id).eq('user_id',user.id).select('id');
 if(error||!data||!data.length){byId('entry-status').textContent='Could not delete this entry.';return;}
+if(String(window.mnStore.getItem('mindnook_last_entry_id'))===String(id)){
+['mindnook_last_entry_id','mindnook_last_entry_content','mindnook_last_entry_sentiment','latestAnalysis','latestJournalText'].forEach(name=>window.mnStore.removeItem(name));
+}
+window.mnStore.removeItem('mindnook_insights_cache');
 lastEntries=lastEntries.filter(e=>e.id!==id);
 currentEntry=null;
 modal.close();

@@ -111,9 +111,11 @@ async function loadMetrics(){
   const to=toVal?new Date(toVal+'T23:59:59Z').toISOString():null;
 
   try{
+    const accessToken=await window.mnAccessToken();
+    if(!accessToken)throw new Error('no_session');
     const res=await fetch(`${SUPABASE_URL}/functions/v1/research-metrics`,{
       method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${accessToken}`},
       body:JSON.stringify({from,to})
     });
     if(!res.ok)throw new Error('metrics_failed');

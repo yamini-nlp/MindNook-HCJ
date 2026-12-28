@@ -58,24 +58,14 @@ describe('goal alignment scoring', () => {
   });
 });
 
-describe('goal clarification threshold (tau* = 0.35)', () => {
+describe('pending goal clarification', () => {
   let baseline;
 
   beforeEach(() => {
     ({ baseline } = loadFrontendModules());
   });
 
-  it('defaults tau_goal to 0.6 when nothing is stored', () => {
-    expect(baseline.getTauGoal()).toBe(0.6);
-  });
-
-  it('reads a custom tau_goal of 0.35 from storage', () => {
-    localStorage.setItem('mindnook_tau_goal', '0.35');
-    expect(baseline.getTauGoal()).toBe(0.35);
-  });
-
-  it('surfaces a pending goal only when its confidence is below tau* = 0.35', () => {
-    localStorage.setItem('mindnook_tau_goal', '0.35');
+  it('surfaces the pending goal with the lowest confidence', () => {
     localStorage.setItem('mindnook_goals', JSON.stringify(['travel more']));
     const typedGoals = [
       { id: 'g1', text: 'write more clearly', status: 'pending_confirmation', confidence: 0.2 },
@@ -88,8 +78,7 @@ describe('goal clarification threshold (tau* = 0.35)', () => {
     expect(result.lowConfidenceGoal).toEqual({ id: 'g1', text: 'write more clearly', confidence: 0.2 });
   });
 
-  it('keeps a pending goal at or above tau* awaiting confirmation', () => {
-    localStorage.setItem('mindnook_tau_goal', '0.35');
+  it('surfaces a single pending goal', () => {
     localStorage.setItem('mindnook_goals', JSON.stringify(['travel more']));
     const typedGoals = [
       { id: 'g2', text: 'reduce anxiety', status: 'pending_confirmation', confidence: 0.5 },

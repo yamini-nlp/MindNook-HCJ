@@ -34,6 +34,7 @@ Deno.serve(withCors(async (req) => {
       "explanation_feedback",
       "escalation_events",
       "moderation_events",
+      "chat_messages",
     ];
 
     const [
@@ -45,6 +46,7 @@ Deno.serve(withCors(async (req) => {
       explanationFeedbackRes,
       escalationEventsRes,
       moderationEventsRes,
+      chatMessagesRes,
     ] = await Promise.all(
       tables.map((table) => {
         const key = table === "user_consent_scopes" ? "user_id" : "id";
@@ -57,7 +59,7 @@ Deno.serve(withCors(async (req) => {
     const results = [
       journalEntriesRes, userGoalsRes, userPreferencesRes,
       consentScopesRes, actionFeedbackRes, explanationFeedbackRes,
-      escalationEventsRes, moderationEventsRes,
+      escalationEventsRes, moderationEventsRes, chatMessagesRes,
     ];
     const firstErrorIndex = results.findIndex((r) => r.error);
     if (firstErrorIndex !== -1) {
@@ -78,6 +80,7 @@ Deno.serve(withCors(async (req) => {
       explanation_feedback: explanationFeedbackRes.data ?? [],
       escalation_events: escalationEventsRes.data ?? [],
       moderation_events: moderationEventsRes.data ?? [],
+      chat_messages: chatMessagesRes.data ?? [],
     };
 
     return jsonResponse(exportPayload, 200, {

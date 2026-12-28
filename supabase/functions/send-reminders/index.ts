@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
 import { fetchAllRows, jsonResponse } from "../_shared/common.ts";
+import { signUnsubscribe } from "../_shared/unsubscribe.ts";
 
 const SLOT_HOURS: Record<string, number> = { "Morning": 8, "Afternoon": 14, "Night": 21, "Late Night": 23 };
 const SEND_DAYS: Record<string, string[]> = {
@@ -34,7 +35,9 @@ Deno.serve(async (req) => {
     const resendKey = Deno.env.get("RESEND_API_KEY") ?? "";
     const from = Deno.env.get("REMINDER_FROM") ?? "";
     const appUrl = (Deno.env.get("APP_URL") || "https://mindnook-hcj.vercel.app").replace(/\/$/, "");
-    if (!resendKey || !from) return jsonResponse({ error: "Server configuration error" }, 500);
+    const unsubscribeSecret = Deno.env.get("UNSUBSCRIBE_SECRET") ?? "";
+    const functionsUrl = `${(Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "")}/functions/v1`;
+    if (!resendKey || !from || !unsubscribeSecret) return jsonResponse({ error: "Server configuration error" }, 500);
 
     const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 
@@ -72,6 +75,8 @@ Deno.serve(async (req) => {
       const email = account?.user?.email;
       if (!email) continue;
 
+      const query = new URLSearchParams({ u: row.user_id, t: await signUnsubscribe(unsubscribeSecret, row.user_id) }).toString();
+
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${resendKey}` },
@@ -79,7 +84,11 @@ Deno.serve(async (req) => {
           from,
           to: [email],
           subject: "Your MindNook reflection reminder",
-          text: `You planned to reflect around this time.\n\nWrite an entry: ${appUrl}/canvas.html\n\nTurn these emails off: ${appUrl}/settings.html`,
+          text: `You planned to reflect around this time.\n\nWrite an entry: ${appUrl}/canvas.html\n\nUnsubscribe: ${appUrl}/unsubscribe.html?${query}`,
+          headers: {
+            "List-Unsubscribe": `<${functionsUrl}/unsubscribe?${query}>`,
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+          },
         }),
       });
       if (!response.ok) {

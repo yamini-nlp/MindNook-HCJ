@@ -43,6 +43,35 @@ function addMessage(role,content,animate=true){
   return div;
 }
 
+let chatSaveQueue=Promise.resolve();
+
+function remember(role,content){
+  conversationHistory.push({role,content});
+  if(!session||!sb)return;
+  const row={user_id:session.user.id,role,content:content.slice(0,20000)};
+  chatSaveQueue=chatSaveQueue.then(async()=>{
+    const{error}=await sb.from('chat_messages').insert([row]);
+    if(error)console.warn('Could not save chat message:',error.message);
+  }).catch(e=>console.warn('Could not save chat message:',e));
+}
+
+async function restoreChat(){
+  try{
+    const{data,error}=await sb.from('chat_messages').select('role,content,created_at').eq('user_id',session.user.id).order('id',{ascending:false}).limit(50);
+    if(error)throw error;
+    if(!data||!data.length)return false;
+    data.reverse().forEach(m=>{
+      const bubble=addMessage(m.role==='user'?'user':'ai',m.content,false);
+      bubble.querySelector('.msg-meta').textContent=new Date(m.created_at).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+      conversationHistory.push({role:m.role,content:m.content});
+    });
+    return true;
+  }catch(e){
+    console.warn('Could not restore chat:',e);
+    return false;
+  }
+}
+
 function showTyping(){
   const wrap=document.getElementById('messagesWrap');
   const div=document.createElement('div');
@@ -178,7 +207,7 @@ async function replyWithSafety(msg){
   const contact=resource.number?`${resource.name}: ${resource.number}`:`${resource.name}: ${resource.url}`;
   const reply="I'm really glad you told me, and I'm concerned about your safety.\nPlease contact this crisis line or your local emergency number now.\n"+contact+"\nIf you can, tell someone you trust and ask them to stay with you.";
   addMessage('ai',reply);
-  conversationHistory.push({role:'assistant',content:reply});
+  remember('assistant',reply);
 }
 
 async function sendMessage(){
@@ -193,7 +222,7 @@ async function sendMessage(){
     if(acuteResult.triggered){
 handleAcuteRisk(acuteResult);
 addMessage('user',msg);
-conversationHistory.push({role:'user',content:msg});
+remember('user',msg);
 input.value='';input.style.height='auto';
 sendBtn.disabled=true;
 await replyWithSafety(msg);
@@ -202,7 +231,7 @@ return;
   }
 
   addMessage('user',msg);
-  conversationHistory.push({role:'user',content:msg});
+  remember('user',msg);
   const priorHistory=conversationHistory.slice(0,-1).slice(-8);
   input.value='';input.style.height='auto';
   sendBtn.disabled=true;
@@ -261,21 +290,23 @@ const layers=currentLayers?{action:currentLayers.l5.action,style:currentLayers.l
     const res=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':`Bearer ${accessToken}`},
-      body:JSON.stringify({text:msg,mode:'chat',layers,history:priorHistory,entry_id:mnStore.getItem('mindnook_last_entry_id')})
-    });
+      body:JSON.stringify({text:msg,mode:'chat',layers,history:priorHistory,entry_id:null})
+    }).catch(e=>{window.MindNookCrisisBanner?.renderSupportNote();throw e;});
+    const data=await res.json().catch(()=>null);
+    if(data?.safety){
+      hideTyping();
+      handleAcuteRisk({confidence:0.8});
+      await replyWithSafety(msg);
+      return;
+    }
+    if(!data||data.safetyUnknown)window.MindNookCrisisBanner?.renderSupportNote();
     if(res.status===429){hideTyping();addMessage('ai','You are sending messages quickly. Please wait a minute and try again.');return;}
-    if(!res.ok){const errText=await res.text();console.warn('Edge function error:',res.status,errText);throw new Error('edge_fn_error');}
-    const data=await res.json();
+    if(!res.ok||!data){console.warn('Edge function error:',res.status);throw new Error('edge_fn_error');}
     hideTyping();
     let reply=data.reply||data.response||data.message||data.content||data.text;
     if(!reply)throw new Error('empty_reply');
-    if(data.safety){
-handleAcuteRisk({confidence:0.8});
-await replyWithSafety(msg);
-return;
-}
     addMessage('ai',reply);
-    conversationHistory.push({role:'assistant',content:reply});
+    remember('assistant',reply);
     if(window.MindNookExplanation){
       const lastBubble=document.querySelector('#messagesWrap .msg.ai:last-child .msg-bubble');
       if(lastBubble){
@@ -284,7 +315,7 @@ return;
         window.MindNookExplanation.renderExplanationPanel(explainContainer,currentLayers||{},{
           supabaseClient:sb,
           userId:session?.user?.id,
-          entryId:mnStore.getItem('mindnook_last_entry_id'),
+          entryId:null,
         });
       }
     }
@@ -296,7 +327,7 @@ return;
         window.MindNookFeedbackControls.renderFeedbackControls(feedbackContainer,{
           supabaseClient:sb,
           userId:session?.user?.id,
-          entryId:mnStore.getItem('mindnook_last_entry_id'),
+          entryId:null,
           action:currentLayers&&currentLayers.l5?currentLayers.l5.action:null,
         });
       }
@@ -335,9 +366,11 @@ async function checkWeightAdjustmentNotice(){
       const wrap=document.getElementById('messagesWrap');
       window.MindNookFeedbackControls.renderAdjustmentNotice(wrap,{
         onRevert:async()=>{
+          const accessToken=await window.mnAccessToken();
+          if(!accessToken)throw new Error('no_session');
           const res=await fetch(`${SUPABASE_URL}/functions/v1/preference-learning`,{
             method:'POST',
-            headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
+            headers:{'Content-Type':'application/json','Authorization':`Bearer ${accessToken}`},
             body:JSON.stringify({revert:true})
           });
           if(!res.ok)throw new Error('revert_failed');
@@ -350,9 +383,12 @@ async function checkWeightAdjustmentNotice(){
   }catch(e){console.warn('Could not check weight adjustment notice:',e);}
 }
 
+let started=false;
 async function init(){
+  if(started)return;
   const user=window.mnRequireUser();
   if(!user)return;
+  started=true;
   session=window.__session;
   if(window.MindNookBaseline){
     consentScopes=await window.MindNookBaseline.loadConsentScopes(sb,user.id);
@@ -362,8 +398,12 @@ async function init(){
     await window.MindNookBaseline.syncGoalsFromSupabase(sb,user.id);
   }
   await loadUserData();
+  if(await restoreChat())return;
+  const consent=await window.mnGetConsent();
   setTimeout(()=>{
-    const greeting=userEntries.length>0
+    const greeting=!consent.ai_full_history
+      ?`Hey, I'm Nook AI, a reflective companion. Access to your journal history is turned off, so I only see what you write in this chat.\n\nWhat's on your mind?`
+      :userEntries.length>0
       ?`Hey, I'm Nook AI — a reflective companion woven from your own journal. I notice the patterns you might not see yourself: the moods, the words you return to, the story shape underneath it all.\n\nI've been reading through your ${userEntries.length} most recent of ${totalEntryCount} total entries, and lately your writing carries a ${userEntries[0]?.sentiment||'thoughtful'} tone — ${Math.round(userEntries.filter(e=>e.sentiment==='Positive').length/userEntries.length*100)}% of those recent entries lean positive.\n\nWhat would you like to explore together?`
       :`Hey, I'm Nook AI — a reflective companion woven from your own journal. I notice the patterns you might not see yourself: the moods, the words you return to, the story shape underneath it all.\n\nRight now your journal is just beginning, so I don't have much to go on yet. Write a few reflections in the Canvas, and I'll start to notice the patterns that make your story yours.\n\nFor now — what's on your mind?`;
     addMessage('ai',greeting);

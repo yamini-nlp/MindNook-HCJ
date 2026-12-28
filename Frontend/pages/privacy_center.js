@@ -80,7 +80,7 @@ function bindToggleSwitches(){
 
 let calibrationWizard=null;
 
-const PREF_SLIDERS={tau_goal:'tauGoal',autonomy_preference:'autonomyPref'};
+const PREF_SLIDERS={autonomy_preference:'autonomyPref'};
 
 function showSliderValue(id){
   document.getElementById(id+'Val').textContent=Number(document.getElementById(id).value).toFixed(2);
@@ -90,7 +90,7 @@ async function loadGoalPreferences(){
   if(!session)return;
   const statusEl=document.getElementById('prefStatus');
   const saveBtn=document.getElementById('prefSaveBtn');
-  const{data,error}=await sb.from('user_preferences').select('tau_goal,autonomy_preference').eq('user_id',session.user.id).maybeSingle();
+  const{data,error}=await sb.from('user_preferences').select('autonomy_preference').eq('user_id',session.user.id).maybeSingle();
   if(error){setStatus(statusEl,'Could not load your preferences. Please refresh.','error');return;}
   Object.entries(PREF_SLIDERS).forEach(([column,id])=>{
     const slider=document.getElementById(id);
@@ -233,7 +233,7 @@ function buildDataPdf(data,session){
 
   const prefs=(data.user_preferences&&data.user_preferences[0])||{};
   y=sectionTitle('Account Overview',y);
-  doc.autoTable({
+  window.MindNookPdf.table(doc,{
     startY:y,
     margin:{left:margin,right:margin},
     theme:'plain',
@@ -253,7 +253,7 @@ function buildDataPdf(data,session){
 
   const scopes=(data.consent_scopes&&data.consent_scopes[0])||{};
   y=sectionTitle('Privacy & Consent Scopes',y);
-  doc.autoTable({
+  window.MindNookPdf.table(doc,{
     startY:y,
     margin:{left:margin,right:margin},
     theme:'grid',
@@ -273,7 +273,7 @@ function buildDataPdf(data,session){
   const goals=data.user_goals||[];
   y=sectionTitle('Goals',y);
   if(goals.length){
-    doc.autoTable({
+    window.MindNookPdf.table(doc,{
       startY:y,
       margin:{left:margin,right:margin},
       theme:'grid',
@@ -294,7 +294,7 @@ function buildDataPdf(data,session){
   doc.addPage();y=48;
   y=sectionTitle(`Journal Entries (${entries.length})`,y);
   if(entries.length){
-    doc.autoTable({
+    window.MindNookPdf.table(doc,{
       startY:y,
       margin:{left:margin,right:margin},
       theme:'grid',
@@ -325,6 +325,22 @@ function buildDataPdf(data,session){
     y+=26;
   }
 
+  const chat=data.chat_messages||[];
+  if(chat.length){
+    doc.addPage();
+    const top=sectionTitle(`Nook AI Chat (${chat.length})`,48);
+    window.MindNookPdf.table(doc,{
+      startY:top,
+      margin:{left:margin,right:margin},
+      theme:'grid',
+      styles:{fontSize:8.5},
+      headStyles:{fillColor:inkDark,textColor:[236,230,220],fontSize:8.5},
+      columnStyles:{0:{cellWidth:80},1:{cellWidth:55},2:{cellWidth:pageWidth-margin*2-135}},
+      head:[['Date','From','Message']],
+      body:chat.map(m=>[pdfDate(m.created_at),m.role==='user'?'You':'Nook AI',String(m.content||'')]),
+    });
+  }
+
   const actionFeedback=data.action_feedback||[];
   const explanationFeedback=data.explanation_feedback||[];
   if(actionFeedback.length||explanationFeedback.length){
@@ -334,7 +350,7 @@ function buildDataPdf(data,session){
       doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(inkDark[0],inkDark[1],inkDark[2]);
       doc.text('Action Feedback',margin,y);
       y+=10;
-      doc.autoTable({
+      window.MindNookPdf.table(doc,{
         startY:y,
         margin:{left:margin,right:margin},
         theme:'striped',
@@ -350,7 +366,7 @@ function buildDataPdf(data,session){
       doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(inkDark[0],inkDark[1],inkDark[2]);
       doc.text('Explanation Disagreements',margin,y);
       y+=10;
-      doc.autoTable({
+      window.MindNookPdf.table(doc,{
         startY:y,
         margin:{left:margin,right:margin},
         theme:'striped',
@@ -370,7 +386,7 @@ function buildDataPdf(data,session){
   safetyTables.forEach(([title,rows,head,toRow])=>{
     doc.addPage();
     const top=sectionTitle(`${title} (${rows.length})`,48);
-    doc.autoTable({
+    window.MindNookPdf.table(doc,{
       startY:top,
       margin:{left:margin,right:margin},
       theme:'grid',
@@ -428,7 +444,7 @@ function saveJson(data){
 }
 
 function hasNonLatinText(data){
-  return /[^\u0000-\u024F\u2000-\u206F\u20AC]/.test(JSON.stringify([data.journal_entries,data.user_goals,data.explanation_feedback]));
+  return /[^\u0000-\u024F\u2000-\u206F\u20AC]/.test(JSON.stringify([data.journal_entries,data.user_goals,data.explanation_feedback,data.chat_messages]));
 }
 
 async function exportData(format){
@@ -445,7 +461,7 @@ async function exportData(format){
       saveJson(data);
     }else{
       buildDataPdf(data,session).save(`mindnook-export-${session.user.id}.pdf`);
-      if(hasNonLatinText(data))note=' Some characters may not display in the PDF. Download the JSON for an exact copy.';
+      if(hasNonLatinText(data))note=' Non-Latin text is stored as pictures, so it cannot be searched or copied. Download the JSON for an exact copy.';
     }
     setStatus(statusEl,`Export complete — ${count} entries included.${note}`,'success');
   }catch(e){
@@ -519,9 +535,11 @@ async function confirmDelete(){
   btn.disabled=true;
   setStatus(statusEl,'Deleting…');
   try{
+    const accessToken=await window.mnAccessToken();
+    if(!accessToken)throw new Error('Your session has expired. Please sign in again.');
     const res=await fetch(`${SUPABASE_URL}/functions/v1/privacy-delete`,{
       method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${accessToken}`},
       body:JSON.stringify({confirmationPhrase:phrase})
     });
     const data=await res.json();

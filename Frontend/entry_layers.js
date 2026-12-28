@@ -22,8 +22,13 @@ window.MindNookEntryLayers = (function () {
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${accessToken}` },
       body: JSON.stringify({ text }),
     });
-    if (!response.ok) throw new Error('edge_function_failed');
-    const raw = await response.json();
+    const raw = await response.json().catch(() => null);
+    if (!response.ok || !raw) {
+      const failure = new Error('edge_function_failed');
+      failure.safety = raw?.safety === true;
+      failure.safetyUnknown = !raw || raw.safety === undefined || raw.safetyUnknown === true;
+      throw failure;
+    }
     return {
       sentiment: raw.sentiment === null ? null : raw.sentiment || 'Neutral',
       wordCount: raw.wordCount ?? text.split(/\s+/).length,
@@ -46,6 +51,7 @@ window.MindNookEntryLayers = (function () {
       moodLifter: raw.moodLifter || '',
       vocabularySuggestions: raw.vocabularySuggestions || [],
       safety: raw.safety === true,
+      safetyUnknown: raw.safetyUnknown === true,
       truncated: !!raw.truncated,
       analysisLimit: raw.analysisLimit,
     };

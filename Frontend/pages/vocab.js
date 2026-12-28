@@ -8,7 +8,7 @@ if(lastTone)drawDonut(lastTone.pos,lastTone.neg,lastTone.neu);
 
 
 
-const {countTone,tokenise}=window.MindNookSentiment;
+const {tokenise}=window.MindNookSentiment;
 
 function countUnique(text){return new Set(tokenise(text)).size;}
 
@@ -143,11 +143,13 @@ async function init(){
             'Consider varying your word choices — repeating words reduces impact.';
     }
 
-    let pos=a.positiveWordCount||0;
-    let neg=a.negativeWordCount||0;
-    let neu=a.neutralWordCount||0;
-    if(pos===0&&neg===0&&neu===0){const c=countTone(jtext);pos=c.pos;neg=c.neg;neu=c.neu;}
-    drawDonut(pos,neg,neu);
+    const consent=await window.mnGetConsent();
+    if(consent.sentiment&&a.sentiment){
+        drawDonut(a.positiveWordCount||0,a.negativeWordCount||0,a.neutralWordCount||0);
+    }else{
+        const card=document.getElementById('tone-chart').closest('.card');
+        card.replaceChildren(window.mnEl('div','ctag','Emotional Tone Score'),window.mnEl('p','','Mood analysis is turned off or was not available for this entry.'));
+    }
 
     document.getElementById('g-mistakes').innerText=a.mistakeCount??'—';
     document.getElementById('g-readability').innerText=a.readability||'—';

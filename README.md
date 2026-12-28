@@ -106,7 +106,6 @@ User Entry (Quill Rich Text Editor)
   [Edge Function: analyze-journal — Deno / Supabase]
   ├── mode=analysis  → structured per-entry analysis record
   ├── mode=chat      → Nook AI with a server-built system prompt
-  ├── mode=moderate  → standalone safety pass (chat replies are moderated within mode=chat)
   └── mode=insights  → AI growth cards for the analytics dashboard
         │
         ▼
@@ -276,13 +275,24 @@ cd MindNook-HCJ
 
 **2. Run migrations**
 
-Apply every file in `supabase/migrations/` in order via the Supabase SQL Editor or `supabase db push`. Each migration is idempotent (`CREATE TABLE IF NOT EXISTS`, `DROP POLICY IF EXISTS` before `CREATE POLICY`), so they're safe to re-run.
+Apply migrations with the Supabase CLI only:
+
+```bash
+supabase login
+supabase link --project-ref your-project-ref
+supabase db push
+```
+
+Do not run the files by hand or re-run old ones, because older files refer to columns and tables that later files remove. If your database was set up earlier through the SQL Editor, mark those versions as applied with `supabase migration repair --status applied <version>` before the first `db push`.
 
 **3. Deploy edge functions**
 ```bash
 supabase login
 supabase link --project-ref your-project-ref
 supabase secrets set GROQ_API_KEY=your_groq_key_here
+supabase secrets set UNSUBSCRIBE_SECRET=a_long_random_string
+supabase secrets set CRON_SECRET=another_long_random_string
+supabase secrets set RESEND_API_KEY=your_resend_key REMINDER_FROM=your_sender_address
 supabase functions deploy analyze-journal
 supabase functions deploy pragmatic-analysis
 supabase functions deploy preference-learning
@@ -290,6 +300,9 @@ supabase functions deploy research-metrics
 supabase functions deploy privacy-export
 supabase functions deploy privacy-delete
 supabase functions deploy user-history
+supabase functions deploy delete-account
+supabase functions deploy send-reminders
+supabase functions deploy unsubscribe
 ```
 
 **4. Generate the frontend env file and run locally**
@@ -375,7 +388,7 @@ MindNook-HCJ/
 │
 └── supabase/
     ├── functions/
-    │   ├── analyze-journal/          # mode: analysis / chat / insights / moderate
+    │   ├── analyze-journal/          # mode: analysis / chat / insights
     │   │   ├── deno.json · index.ts · moderation_prompt.ts
     │   ├── pragmatic-analysis/       # Groq call (temp 0.2) + JWT check
     │   │   ├── deno.json · index.ts · handler.ts · core_logic.ts
@@ -391,7 +404,7 @@ MindNook-HCJ/
     │   └── user-history/
     │       ├── deno.json · index.ts
     │
-    └── migrations/                   # 16 files, idempotent
+    └── migrations/                   # apply with supabase db push
         ├── Journal entries table.sql
         ├── Add Layered JSONB Fields with GIN Indexes.sql
         ├── Add sentiment and preference fields.sql

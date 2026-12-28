@@ -156,6 +156,21 @@ async function enterMindNook(){
   if(wizardValues.lambda_privacy!=null)mnStore.setItem('mindnook_lambda_privacy',String(wizardValues.lambda_privacy));
   if(wizardValues.lambda_autonomy!=null)mnStore.setItem('mindnook_lambda_autonomy',String(wizardValues.lambda_autonomy));
 
+  const consentScopes={
+    sentiment:document.getElementById('consent-sentiment').classList.contains('on'),
+    pragmatic:document.getElementById('consent-pragmatic').classList.contains('on'),
+    temporal:document.getElementById('consent-temporal').classList.contains('on'),
+    goal_inference:document.getElementById('consent-goal_inference').classList.contains('on'),
+    ai_full_history:document.getElementById('consent-ai_full_history').classList.contains('on'),
+  };
+  try{
+    const{error}=await sb.from('user_consent_scopes').upsert({user_id:user.id,...consentScopes},{onConflict:'user_id'});
+    if(error)throw error;
+  }catch(e){
+    fail('Could not save consent scopes:',e);
+    return;
+  }
+
   try{
     const{error}=await sb.from('user_preferences').upsert({
       user_id:user.id,
@@ -194,21 +209,6 @@ async function enterMindNook(){
     if(error)throw error;
   }catch(e){
     fail('Could not sync typed goals:',e);
-    return;
-  }
-
-  const consentScopes={
-    sentiment:document.getElementById('consent-sentiment').classList.contains('on'),
-    pragmatic:document.getElementById('consent-pragmatic').classList.contains('on'),
-    temporal:document.getElementById('consent-temporal').classList.contains('on'),
-    goal_inference:document.getElementById('consent-goal_inference').classList.contains('on'),
-    ai_full_history:document.getElementById('consent-ai_full_history').classList.contains('on'),
-  };
-  try{
-    const{error}=await sb.from('user_consent_scopes').upsert({user_id:user.id,...consentScopes},{onConflict:'user_id'});
-    if(error)throw error;
-  }catch(e){
-    fail('Could not save consent scopes:',e);
     return;
   }
 

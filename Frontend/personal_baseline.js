@@ -172,11 +172,6 @@ window.MindNookBaseline = (function () {
     return classifyTemporalTrendFallback(entries);
   }
 
-  function getTauGoal() {
-    const stored = parseFloat(store().getItem('mindnook_tau_goal'));
-    return Number.isFinite(stored) ? Math.max(0, Math.min(1, stored)) : 0.6;
-  }
-
   function pickLowConfidenceGoal(typedGoals) {
     if (!Array.isArray(typedGoals) || !typedGoals.length) return null;
     const pending = typedGoals.filter(g => g && g.status === 'pending_confirmation' && g.confidence != null);
@@ -445,7 +440,6 @@ window.MindNookBaseline = (function () {
     lambda_privacy: 'mindnook_lambda_privacy',
     lambda_autonomy: 'mindnook_lambda_autonomy',
     autonomy_preference: 'mindnook_autonomy_pref',
-    tau_goal: 'mindnook_tau_goal',
   };
 
   function storePreferences(values) {
@@ -460,7 +454,7 @@ window.MindNookBaseline = (function () {
     try {
       const { data, error } = await supabaseClient
         .from('user_preferences')
-        .select('goals, cfp_weight, cfn_weight, w_task, w_safety, lambda_privacy, lambda_autonomy, autonomy_preference, tau_goal, initial_emotions, stress_level')
+        .select('goals, cfp_weight, cfn_weight, w_task, w_safety, lambda_privacy, lambda_autonomy, autonomy_preference, initial_emotions, stress_level')
         .eq('user_id', userId)
         .maybeSingle();
       if (error || !data) return localGoals;
@@ -547,7 +541,6 @@ window.MindNookBaseline = (function () {
     computeGoalAlignment,
     normalizeGoalAlignment,
     fetchTypedGoals,
-    getTauGoal,
     computeBaselineDelta,
     computeSentimentBaseline,
     computePersonalBaselineDelta,

@@ -291,25 +291,7 @@ function switchTab(el,tab){
   drawChart(data,labels);
 }
 
-async function fetchAIInsights(entries){
-  if(!entries.length)return;
-  const consent=await window.mnGetConsent();
-  if(!consent.ai_full_history){
-    document.getElementById('growth-tag').textContent='Disabled';
-    document.getElementById('insightList').innerHTML='<div class="insight-item"><div class="ii-icon">◎</div><div><div class="ii-label">Notice</div><div class="ii-text">AI insights are off because full history access is disabled.</div></div></div>';
-    document.getElementById('aiCards').innerHTML='';
-    return;
-  }
-  try{
-    const token=await window.mnAccessToken();
-    if(!token)throw new Error('no_session');
-    const res=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
-      method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},
-      body:JSON.stringify({mode:'insights'})
-    });
-    if(!res.ok)throw new Error('insights_failed');
-    const d=await res.json();
+function renderInsights(d){
     const icons=['◎','◈','⊕','◐'];
     if(d.insights&&d.insights.length){
       document.getElementById('insightList').replaceChildren(...d.insights.map((ins,i)=>{
@@ -330,12 +312,61 @@ async function fetchAIInsights(entries){
         return card;
       }));
     }
+}
+
+async function fetchAIInsights(entries,totalCount){
+  if(!entries.length)return;
+  const consent=await window.mnGetConsent();
+  if(!consent.ai_full_history){
+    document.getElementById('growth-tag').textContent='Disabled';
+    document.getElementById('insightList').innerHTML='<div class="insight-item"><div class="ii-icon">◎</div><div><div class="ii-label">Notice</div><div class="ii-text">AI insights are off because full history access is disabled.</div></div></div>';
+    document.getElementById('aiCards').innerHTML='';
+    return;
+  }
+  const latestEdit=entries.reduce((latest,e)=>(e.metadata?.edited_at||'')>latest?e.metadata.edited_at:latest,'');
+  const cacheKey=`${totalCount}:${entries[0].id}:${latestEdit}`;
+  let cached=null;
+  try{cached=JSON.parse(mnStore.getItem('mindnook_insights_cache')||'null');}catch(e){}
+  if(cached&&cached.key===cacheKey){renderInsights(cached.data);return;}
+  try{
+    const token=await window.mnAccessToken();
+    if(!token)throw new Error('no_session');
+    const res=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},
+      body:JSON.stringify({mode:'insights'})
+    });
+    if(!res.ok)throw new Error('insights_failed');
+    const d=await res.json();
+    if(d.insights?.length&&d.aiCards?.length)mnStore.setItem('mindnook_insights_cache',JSON.stringify({key:cacheKey,data:d}));
+    renderInsights(d);
   }catch(e){
     console.warn('AI insights failed',e);
     document.getElementById('growth-tag').textContent='Unavailable';
     document.getElementById('insightList').innerHTML='<div class="insight-item"><div class="ii-icon">◎</div><div><div class="ii-label">Notice</div><div class="ii-text">AI insights temporarily unavailable.</div></div></div>';
     document.getElementById('aiCards').innerHTML='<div class="ai-card" style="grid-column:1/-1;padding:24px;text-align:center;"><div class="sc-loading">AI unavailable</div></div>';
   }
+}
+
+function renderWeeklyMood(week){
+  const rated=week.filter(e=>e.sentiment);
+  const summaryEl=document.getElementById('weeklySummary');
+  if(!rated.length){summaryEl.appendChild(window.mnEl('div','','No mood data for this week.'));return;}
+  const mix=['Positive','Neutral','Negative'].map(mood=>`${mood} ${Math.round(rated.filter(e=>e.sentiment===mood).length/rated.length*100)}%`).join(' · ');
+  const scores=rated.filter(e=>e.sentiment_score!=null).map(e=>Number(e.sentiment_score));
+  const average=scores.length?`${Math.round(scores.reduce((a,b)=>a+b,0)/scores.length)}/100`:'not available';
+  const counts={};
+  rated.forEach(e=>{
+    let words=e.emotion_words;
+    if(typeof words==='string'){try{words=JSON.parse(words);}catch(err){words=[];}}
+    (Array.isArray(words)?words:[]).forEach(word=>{const key=String(word).toLowerCase();counts[key]=(counts[key]||0)+1;});
+  });
+  const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([word])=>word).join(', ')||'none yet';
+  summaryEl.append(
+    window.mnEl('div','',`Mood mix: ${mix}`),
+    window.mnEl('div','',`Average mood score: ${average}`),
+    window.mnEl('div','',`Top emotion words: ${top}`)
+  );
 }
 
 function injectBaselineDelta(delta){
@@ -435,6 +466,7 @@ async function initDashboard(){
   drawChart(wd,wl);
   renderEntries(allEntries);
   document.getElementById('weeklySummary').innerHTML=`You wrote <b>${thisWeek.length} entries</b> this week averaging <b>${weekWordAvg} words</b>. Streak: <b>${streak} days</b>. Most active day: <b>${bestDay}</b>.`;
+  if((await window.mnGetConsent()).sentiment)renderWeeklyMood(thisWeek);
   document.getElementById('bannerText').textContent=`${trueTotal} entries · streak ${streak} days · consistency ${consistency}% · updated ${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`;
 
   if(window.MindNookBaseline&&allEntries.length>=3){
@@ -465,7 +497,7 @@ async function initDashboard(){
   if(!features.weekly_summary)window.mnMarkFeatureOff(document.getElementById('weeklySummary').parentElement,'Weekly emotional summaries');
   if(!features.mood_tracking)window.mnMarkFeatureOff(document.getElementById('moodChart').closest('.panel'),'Longitudinal mood tracking');
   if(features.recommendations){
-    fetchAIInsights(allEntries);
+    fetchAIInsights(allEntries,trueTotal);
   }else{
     window.mnMarkFeatureOff(document.getElementById('insightList').closest('.panel'),'Reflect AI recommendations');
     window.mnMarkFeatureOff(document.getElementById('aiCards'),'Reflect AI recommendations');

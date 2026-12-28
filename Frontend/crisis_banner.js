@@ -53,6 +53,35 @@ window.MindNookCrisisBanner = (function () {
     };
   }
 
+  async function renderSupportNote(countryCode) {
+    const country = countryCode || (window.mnGetCountry ? await window.mnGetCountry() : 'international');
+    const resource = await loadResource(country);
+    if (document.getElementById('mindnookSupportNote')) return;
+    const note = document.createElement('div');
+    note.id = 'mindnookSupportNote';
+    note.setAttribute('role', 'status');
+    note.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;z-index:99998;max-width:640px;margin:0 auto;padding:14px 18px;border-radius:14px;background:#3a1418;color:#f5e6e8;font-family:"DM Sans",sans-serif;font-size:0.82rem;line-height:1.7;box-shadow:0 4px 24px rgba(0,0,0,0.4);';
+    const text = document.createElement('span');
+    text.textContent = `The automatic safety check could not run. If you are struggling, support is available: ${resource.name}${resource.number ? ': ' + resource.number : ''} `;
+    note.appendChild(text);
+    if (resource.url) {
+      const link = document.createElement('a');
+      link.href = resource.url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'Open support page';
+      link.style.cssText = 'color:#f5c6cc;text-decoration:underline;margin-right:12px;';
+      note.appendChild(link);
+    }
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = 'Dismiss';
+    close.style.cssText = 'padding:4px 14px;border-radius:30px;border:1px solid #f5c6cc;background:transparent;color:#f5e6e8;cursor:pointer;';
+    close.onclick = () => note.remove();
+    note.appendChild(close);
+    (document.querySelector('dialog[open]') || document.body).appendChild(note);
+  }
+
   function renderPatternCard(containerId, onDismiss) {
     const container = document.getElementById(containerId);
     if (!container || document.getElementById('mindnookPatternCard')) return;
@@ -115,7 +144,7 @@ window.MindNookCrisisBanner = (function () {
     } catch (e) {}
   }
 
-  return { loadResource, renderAcuteBanner, renderPatternCard, checkPendingPattern, checkUnacknowledged };
+  return { loadResource, renderAcuteBanner, renderSupportNote, renderPatternCard, checkPendingPattern, checkUnacknowledged };
 })();
 
 (function () {

@@ -1,0 +1,7 @@
+project_id = "mindnook"
+
+[functions.send-reminders]
+verify_jwt = false
+
+[functions.unsubscribe]
+verify_jwt = false
