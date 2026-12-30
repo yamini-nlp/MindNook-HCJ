@@ -115,10 +115,10 @@
         '<ul class="mn-nav-list" role="list">'+items+'</ul>'+
       '</nav>'+
       '<div class="mn-sidebar-footer">'+
-        '<div class="mn-user-badge">'+
+        '<a href="settings.html" class="mn-user-badge" title="Profile & Goals" aria-label="Account, open Profile and Goals">'+
           '<span class="mn-user-avatar" id="navAvatar">?</span>'+
           '<span class="mn-nav-label mn-user-label">Account</span>'+
-        '</div>'+
+        '</a>'+
         '<button type="button" class="mn-nav-link mn-theme-btn" id="mnThemeBtn" data-tooltip="Toggle theme">'+
           svgIcon('moon','mn-theme-icon-moon')+
           svgIcon('sun','mn-theme-icon-sun')+
@@ -231,7 +231,7 @@
 
     backdrop.addEventListener('click',closeMobile);
     aside.addEventListener('click',function(e){
-      if(e.target.closest('a.mn-nav-link')&&isMobile())closeMobile();
+      if(e.target.closest('a.mn-nav-link,a.mn-user-badge')&&isMobile())closeMobile();
     });
 
     window.addEventListener('resize',function(){
