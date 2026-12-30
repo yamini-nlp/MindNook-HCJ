@@ -170,6 +170,20 @@ body.mn-has-sidebar.mn-sidebar-collapsed{
   align-items:center;
   gap:14px;
   padding:8px 14px 12px;
+  border-radius:12px;
+  text-decoration:none;
+  cursor:pointer;
+  transition:background 0.2s;
+}
+.mn-user-badge:hover{
+  background:rgba(217,197,178,0.08);
+}
+.mn-user-badge:hover .mn-user-label{
+  color:#f0ece2;
+}
+.mn-user-badge:focus-visible{
+  outline:2px solid #c9a882;
+  outline-offset:-2px;
 }
 .mn-user-avatar{
   width:30px;
@@ -188,7 +202,7 @@ body.mn-has-sidebar.mn-sidebar-collapsed{
 }
 .mn-user-label{
   font-size:0.72rem;
-  color:rgba(240,236,226,0.4);
+  color:rgba(240,236,226,0.65);
   letter-spacing:1.5px;
   text-transform:uppercase;
 }
