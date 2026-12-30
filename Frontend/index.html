@@ -65,8 +65,7 @@ main{position:relative;z-index:2;}
 .hero-title-b{opacity:0;transform:translateY(calc(-50% + 16px));}
 .hero-title-a.out{opacity:0;transform:translateY(calc(-50% - 16px));}
 .hero-title-b.in{opacity:1;transform:translateY(-50%);}
-.hero-title-mindnook{font-family:'Playfair Display',serif;font-weight:700;font-size:clamp(3.2rem,5.6vw,6.2rem);line-height:0.98;color:var(--gold3);letter-spacing:8px;display:inline-block;position:relative;}
-.hero-title-mindnook::after{content:'';position:absolute;left:4px;bottom:-20px;width:76px;height:2px;background:var(--gold2);opacity:0.75;}
+.hero-title-mindnook{display:block;font-size:clamp(3.6rem,7.2vw,7.8rem);letter-spacing:-1px;color:var(--text);}.hero-title-mindnook em{display:inline;}
 .hero-body{font-size:1.02rem;line-height:1.9;font-weight:300;color:var(--dim);max-width:520px;margin-bottom:40px;font-family:'DM Sans',sans-serif;opacity:0;animation:fadeUp 1s 0.38s cubic-bezier(0.4,0,0.2,1) forwards;}
 .hero-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;opacity:0;animation:fadeUp 1s 0.52s cubic-bezier(0.4,0,0.2,1) forwards;}
 .btn-primary{display:inline-flex;align-items:center;gap:10px;padding:14px 36px;background:var(--gold);color:var(--bg3);font-family:'DM Sans',sans-serif;font-size:0.78rem;font-weight:500;letter-spacing:2px;text-transform:uppercase;text-decoration:none;border:none;border-radius:50px;cursor:pointer;transition:all 0.3s cubic-bezier(0.4,0,0.2,1);position:relative;overflow:hidden;}
@@ -275,13 +274,12 @@ footer{border-top:1px solid var(--gline);padding:80px 60px 40px;position:relativ
   <div class="hero-content">
     <div class="hero-kicker"><div class="kicker-line"></div><div class="kicker-text">Sentiment-Aware Reflective Intelligence</div></div>
     <div class="hero-title-wrap">
-      <h1 class="hero-title hero-title-a" id="hero-title-a"><span class="hero-title-mindnook">MINDNOOK</span></h1>
+      <h1 class="hero-title hero-title-a" id="hero-title-a"><span class="hero-title-mindnook"><em>Mind</em>Nook.</span></h1>
       <h1 class="hero-title hero-title-b" id="hero-title-b"><em>The art of reflection,</em>DECODED.</h1>
     </div>
     <p class="hero-body">MindNook is a journaling platform built on a published five-layer NLP framework. It scores every entry against your own emotional baseline — not a generic average — models how your mood shifts over time, and knows the difference between a hard day and language that needs real support. Every AI reflection explains its reasoning, and every layer of analysis is yours to switch off.</p>
     <div class="hero-actions">
       <a href="login.html" class="btn-primary" id="hero-begin-btn">Begin Writing<svg class="btn-arrow" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></a>
-      <a href="https://www.techrxiv.org/doi/full/10.36227/techrxiv.177274130.07417144/v1" target="_blank" rel="noopener" class="btn-ghost">Read the Paper<svg class="btn-arrow" viewBox="0 0 24 24"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg></a>
     </div>
     <div class="hero-meta">
       <div class="meta-item"><div class="meta-dot"></div>Personal Baseline Modeling</div>
@@ -396,7 +394,7 @@ footer{border-top:1px solid var(--gline);padding:80px 60px 40px;position:relativ
 </section>
 <div class="sep"></div>
 <section class="cta-wrap">
-  <div class="reveal"><h2 class="cta-title">Understand your mind,<br><em>not just your memories.</em></h2><p class="cta-body">Every entry becomes a data point in a framework that's published, tested, and built to explain itself. Start writing — or read the research first.</p><div class="cta-actions"><a href="login.html" class="btn-primary" id="cta-begin-btn">Start Writing<svg class="btn-arrow" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></a><a href="https://www.techrxiv.org/doi/full/10.36227/techrxiv.177274130.07417144/v1" target="_blank" rel="noopener" class="btn-ghost">Read the Paper<svg class="btn-arrow" viewBox="0 0 24 24" style="width:12px;height:12px"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg></a></div></div>
+  <div class="reveal"><h2 class="cta-title">Understand your mind,<br><em>not just your memories.</em></h2><p class="cta-body">Every entry becomes a data point in a framework that's published, tested, and built to explain itself. Your first entry is where it begins.</p><div class="cta-actions"><a href="login.html" class="btn-primary" id="cta-begin-btn">Start Writing<svg class="btn-arrow" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></a></div></div>
 </section>
 </main>
 <footer>
