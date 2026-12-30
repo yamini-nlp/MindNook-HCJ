@@ -55,11 +55,16 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
             'papyrus':'Papyrus,fantasy'
         };
 
+        const SIZE_LIST=['10px','11px','12px','13px','14px','15px','16px','17px','18px','19px','20px','21px','22px','23px','24px','25px','26px','27px','28px','29px','30px'];
+
+        const COLOR_LIST=[false,'#000000','#e60000','#ff9900','#ffff00','#008a00','#0066cc','#9933ff','#ffffff','#facccc','#ffebcc','#ffffcc','#cce8cc','#cce0f5','#ebd6ff','#bbbbbb','#f06666','#ffc266','#ffff66','#66b966','#66a3e0','#c285ff','#888888','#a10000','#b26b00','#b2b200','#006100','#0047b2','#6b24b2','#444444','#5c0000','#663d00','#666600','#003700','#002966','#3d1466'];
+
         const DRAFT_KEY='mindnook_canvas_draft';
         let selectedTemplate=null;
         let quill=null;
         let hasUnsavedProgress=false;
         let autosaveTimer=null;
+        let activeStyle={};
 
         function showToast(message,{warn=false,duration=3600}={}){
             const stack=document.getElementById('mn-toast-stack');
@@ -93,6 +98,7 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
             const draft={
                 text:text,
                 delta:quill.getContents(),
+                style:activeStyle,
                 templateId:selectedTemplate.id,
                 templateName:selectedTemplate.name,
                 savedAt:Date.now()
@@ -129,6 +135,45 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
             const wcSentences=document.getElementById('wc-sentences');
             if(wcWords)wcWords.textContent=words.length;
             if(wcSentences)wcSentences.textContent=sentences.length;
+        }
+
+        function formatRange(index,length,name,value,source){
+            if(name==='align')quill.formatLine(index,length,name,value,source);
+            else quill.formatText(index,length,name,value,source);
+        }
+
+        function applyStyle(name,value){
+            const range=quill.getSelection(true);
+            if(range.length>0){quill.format(name,value,'user');return;}
+            if(value)activeStyle[name]=value;
+            else delete activeStyle[name];
+            formatRange(0,quill.getLength(),name,value,'user');
+            quill.setSelection(range.index,0,'silent');
+            quill.format(name,value,'user');
+        }
+
+        function clearStyle(){
+            const range=quill.getSelection(true);
+            if(range.length>0){quill.removeFormat(range.index,range.length,'user');return;}
+            activeStyle={};
+            quill.removeFormat(0,quill.getLength(),'user');
+            quill.setSelection(range.index,0,'api');
+        }
+
+        function styleInsertedText(delta){
+            const names=Object.keys(activeStyle);
+            if(!names.length)return;
+            let index=0;
+            delta.ops.forEach(op=>{
+                if(op.retain){index+=typeof op.retain==='number'?op.retain:1;return;}
+                if(op.insert===undefined)return;
+                const length=typeof op.insert==='string'?op.insert.length:1;
+                names.forEach(name=>{
+                    if(op.attributes&&op.attributes[name]!==undefined)return;
+                    formatRange(index,length,name,activeStyle[name],'api');
+                });
+                index+=length;
+            });
         }
 
         function initCanvas(){
@@ -171,6 +216,7 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
                         if(templates[i].id===selectedTemplate.id){el.classList.add('active');el.setAttribute('aria-pressed','true');}
                     });
                     launchEditor();
+                    activeStyle=existingDraft.style||{};
                     quill.setContents(existingDraft.delta||[{insert:existingDraft.text}]);
                     updateWordCount();
                     hasUnsavedProgress=true;
@@ -178,6 +224,7 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
                 };
                 document.getElementById('draft-discard-btn').onclick=()=>{
                     clearDraft();
+                    activeStyle={};
                     banner.style.display='none';
                     showToast('Draft discarded.');
                 };
@@ -188,28 +235,39 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
             Quill.register(FontClass,true);
 
             const Size=Quill.import('formats/size');
-            Size.whitelist=['10px','11px','12px','13px','14px','15px','16px','17px','18px','19px','20px','21px','22px','23px','24px','25px','26px','27px','28px','29px','30px'];
+            Size.whitelist=SIZE_LIST;
             Quill.register(Size,true);
 
             quill=new Quill('#editor',{
                 theme:'snow',
                 placeholder:'Start writing whatever is on your mind…',
                 modules:{
-                    toolbar:[
-                        [{'font':Object.keys(FONT_MAP)}],
-                        [{'size':Size.whitelist}],
-                        ['bold','italic','underline','strike'],
-                        [{'color':[]},{'background':[]}],
-                        [{'align':[]}],
-                        ['clean']
-                    ]
+                    toolbar:{
+                        container:[
+                            [{'font':Object.keys(FONT_MAP)}],
+                            [{'size':SIZE_LIST}],
+                            ['bold','italic','underline','strike'],
+                            [{'color':COLOR_LIST},{'background':COLOR_LIST}],
+                            [{'align':[]}],
+                            ['clean']
+                        ],
+                        handlers:{
+                            font:value=>applyStyle('font',value),
+                            size:value=>applyStyle('size',value),
+                            color:value=>applyStyle('color',value),
+                            background:value=>applyStyle('background',value),
+                            align:value=>applyStyle('align',value),
+                            clean:clearStyle
+                        }
+                    }
                 }
             });
 
             const saveBtn=document.getElementById('save-btn');
             saveBtn.disabled=true;
 
-            quill.on('text-change',()=>{
+            quill.on('text-change',(delta,oldDelta,source)=>{
+                if(source==='user')styleInsertedText(delta);
                 const text=quill.getText().trim();
                 saveBtn.disabled=text.length<=10;
                 updateWordCount();
