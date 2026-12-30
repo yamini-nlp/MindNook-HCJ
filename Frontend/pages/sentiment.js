@@ -2,7 +2,7 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
 
 
 
-const {countTone,tokenise}=window.MindNookSentiment;
+const {countTone}=window.MindNookSentiment;
 
 function setBar(fid,vid,pcid,count,total){
     document.getElementById(vid).innerText=count;
@@ -20,13 +20,6 @@ function typewrite(el,text,speed=16){
     },speed);
 }
 
-function getNextType(){
-    const last=mnStore.getItem('lastContentType')||'quote';
-    const next=last==='quote'?'story':'quote';
-    mnStore.setItem('lastContentType',next);
-    return next;
-}
-
 async function showSafetySupport(){
     const bodyEl=document.getElementById('story-body');
     document.getElementById('story-loading').style.display='none';
@@ -38,36 +31,25 @@ async function showSafetySupport(){
     bodyEl.innerText=`What you wrote sounds very painful, and your safety matters. Please contact this crisis line or your local emergency number now. ${contact}. If you can, tell someone you trust and ask them to stay with you.`;
     window.MindNookCrisisBanner.renderAcuteBanner(resource);
 }
-const CURATED_QUOTES={
-    Positive:[
-        {quote:'Write it on your heart that every day is the best day in the year.',author:'Ralph Waldo Emerson'},
-        {quote:'\u201CHope\u201D is the thing with feathers \u2014 that perches in the soul.',author:'Emily Dickinson'},
-        {quote:'Only that day dawns to which we are awake.',author:'Henry David Thoreau'},
-    ],
-    Neutral:[
-        {quote:'Only that day dawns to which we are awake.',author:'Henry David Thoreau'},
-        {quote:'I am large, I contain multitudes.',author:'Walt Whitman'},
-        {quote:'\u2019Tis not too late to seek a newer world.',author:'Alfred, Lord Tennyson'},
-    ],
-    Negative:[
-        {quote:'If Winter comes, can Spring be far behind?',author:'Percy Bysshe Shelley'},
-        {quote:'The best way out is always through.',author:'Robert Frost'},
-        {quote:'Into each life some rain must fall.',author:'Henry Wadsworth Longfellow'},
-    ],
-};
+function showTakeaway(bodyEl,quote){
+    if(!quote)return;
+    bodyEl.parentNode.appendChild(window.mnEl('div','story-takeaway',quote));
+}
 
-function showQuote(sentiment){
-    const list=CURATED_QUOTES[sentiment]||CURATED_QUOTES.Neutral;
-    const{quote,author}=list[Math.floor(Math.random()*list.length)];
+function showStoryError(a,jtext){
     const bodyEl=document.getElementById('story-body');
-    document.getElementById('story-loading').style.display='none';
     bodyEl.style.display='block';
-    bodyEl.className='quote-body';
-    typewrite(bodyEl,quote,18);
-    setTimeout(()=>{
-        const ae=document.createElement('div');ae.className='quote-author';
-        ae.innerText='\u2014 '+author;bodyEl.parentNode.appendChild(ae);
-    },quote.length*18+500);
+    bodyEl.className='story-body';
+    bodyEl.textContent="Your story couldn't be written just now.";
+    const retry=window.mnEl('button','ghost-btn story-retry','Try again');
+    retry.type='button';
+    retry.onclick=()=>{
+        retry.remove();
+        bodyEl.style.display='none';
+        document.getElementById('story-loading').style.display='flex';
+        fetchContent(a,jtext);
+    };
+    bodyEl.parentNode.appendChild(retry);
 }
 
 async function fetchContent(a,jtext){
@@ -75,22 +57,17 @@ async function fetchContent(a,jtext){
         await showSafetySupport();
         return;
     }
-    const type=getNextType();const isStory=type==='story';
     const bodyEl=document.getElementById('story-body');
     const loadEl=document.getElementById('story-loading');
-    document.getElementById('story-tag').innerText=isStory?'✦ A Story For You':'✦ A Quote For You';
-    const consent=await window.mnGetConsent();
-    if(!isStory){
-        showQuote(consent.sentiment?a.sentiment||'Neutral':'Neutral');
-        return;
-    }
+    document.getElementById('story-tag').innerText='✦ A Story For You';
     try{
+        const consent=await window.mnGetConsent();
         const token=await window.mnAccessToken();
         if(!token)throw new Error('no_session');
         const r=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
             method:'POST',
             headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},
-            body:JSON.stringify({text:jtext,mode:type,sentiment:consent.sentiment?a.sentiment||'Neutral':'Neutral'})
+            body:JSON.stringify({text:jtext,mode:'story',sentiment:consent.sentiment?a.sentiment||'Neutral':'Neutral'})
         });
         if(!r.ok)throw new Error('content_failed');
         const raw=await r.json();
@@ -98,39 +75,18 @@ async function fetchContent(a,jtext){
             await showSafetySupport();
             return;
         }
-        const replyText=(raw.reply||'').replace(/```json|```/g,'').trim();
-        let d={};
-        try{d=JSON.parse(replyText);}catch{d={};}
-        loadEl.style.display='none';bodyEl.style.display='block';
-        const storyText=d.story||d.moodLifter||Object.values(d).find(v=>typeof v==='string'&&v.length>40)||'Every step forward is a step toward the light.';
-        bodyEl.className='story-body';typewrite(bodyEl,storyText,15);
-    }catch(err){
-        loadEl.style.display='none';bodyEl.style.display='block';
+        const d=JSON.parse((raw.reply||'').replace(/```json|```/g,'').trim());
+        if(!d.story)throw new Error('empty_story');
+        loadEl.style.display='none';
+        bodyEl.style.display='block';
         bodyEl.className='story-body';
-        bodyEl.innerText=a.moodLifter||'Every word you write is a step forward.';
+        typewrite(bodyEl,d.story,12);
+        setTimeout(()=>showTakeaway(bodyEl,d.quote),d.story.length*12+300);
+    }catch(err){
+        console.warn('Story failed:',err);
+        loadEl.style.display='none';
+        showStoryError(a,jtext);
     }
-}
-
-function readabilityLabel(score){
-    if(score>90)return'Very Easy';
-    if(score>70)return'Easy';
-    if(score>50)return'Standard';
-    if(score>30)return'Difficult';
-    return'Advanced';
-}
-
-function calcReadability(text){
-    const sentences=text.split(/[.!?]+/).filter(s=>s.trim().length>0);
-    const words=text.trim().split(/\s+/).filter(w=>w.length>0);
-    const syllables=words.reduce((acc,w)=>{
-        const clean=w.toLowerCase().replace(/[^a-z]/g,'');
-        const count=clean.replace(/[^aeiouy]/g,'').length||1;
-        return acc+Math.max(1,count);
-    },0);
-    if(!sentences.length||!words.length)return{score:0,label:'N/A',avgSentLen:0};
-    const score=206.835-1.015*(words.length/sentences.length)-84.6*(syllables/words.length);
-    const clamped=Math.max(0,Math.min(100,Math.round(score)));
-    return{score:clamped,label:readabilityLabel(clamped),avgSentLen:Math.round(words.length/sentences.length)};
 }
 
 function renderPragmatic(pragmatic){
@@ -239,14 +195,6 @@ async function init(){
         document.getElementById('orb-icon').innerText=icons[a.sentiment]||'🌤️';
         document.getElementById('orb-word').innerText=a.sentiment||'Not analyzed';
 
-        document.getElementById('sw').innerText=a.wordCount||0;
-        document.getElementById('ss').innerText=a.sentenceCount||0;
-        document.getElementById('su').innerText=a.uniqueWords||'—';
-        document.getElementById('sm').innerText=a.mistakeCount||0;
-        const local=calcReadability(jtext);
-        const readScore=Number.isFinite(parseFloat(a.readability))?Math.round(parseFloat(a.readability)):local.score;
-        document.getElementById('sr').innerText=readScore||'—';
-
         const counts=countTone(jtext);
         const moodOn=!!a.sentiment;
         const hasAiCounts=(a.positiveWordCount||0)+(a.negativeWordCount||0)+(a.neutralWordCount||0)>0;
@@ -262,15 +210,13 @@ async function init(){
         (moodOn?counts.negFound:[]).forEach(w=>{const t=document.createElement('span');t.className='etag neg';t.textContent=w;tagsEl.appendChild(t);});
 
         const words=jtext.trim().split(/\s+/).filter(w=>w.length>0);
-        const uniqueRatio=words.length>0?((a.uniqueWords||0)/words.length*100).toFixed(0)+'%':'—';
-        document.getElementById('ic-vocab').innerText=uniqueRatio;
-
-        document.getElementById('ic-complex').innerText=local.avgSentLen||'—';
-        document.getElementById('ic-read').innerText=readScore?readScore+' · '+readabilityLabel(readScore):'—';
-
-        const emotionalWords=pos+neg;
-        const density=words.length>0?((emotionalWords/words.length)*100).toFixed(1):'—';
-        document.getElementById('ic-density').innerText=density+'%';
+        const score=parseFloat(a.sentimentScore);
+        const density=words.length>0?Math.min(100,(pos+neg)/words.length*100).toFixed(1)+'%':'—';
+        document.getElementById('st-score').innerText=moodOn&&Number.isFinite(score)?Math.round(score):'—';
+        document.getElementById('st-pos').innerText=moodOn?pos:'—';
+        document.getElementById('st-neg').innerText=moodOn?neg:'—';
+        document.getElementById('st-neu').innerText=moodOn?neu:'—';
+        document.getElementById('st-density').innerText=moodOn?density:'—';
 
         if(a.pragmatic){
             renderPragmatic(a.pragmatic);
