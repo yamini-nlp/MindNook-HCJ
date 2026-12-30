@@ -97,6 +97,7 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
             const draft={
                 text:text,
                 delta:quill.getContents(),
+                style:chosen,
                 templateId:selectedTemplate.id,
                 templateName:selectedTemplate.name,
                 savedAt:Date.now()
@@ -135,74 +136,117 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
             if(wcSentences)wcSentences.textContent=sentences.length;
         }
 
-        function applyAlign(value){
+        const INLINE_FORMATS=['font','size','bold','italic','underline','strike','color','background'];
+        let chosen={};
+        let restoringHistory=false;
+
+        function setChosen(name,value){
+            if(value)chosen[name]=value;
+            else delete chosen[name];
+        }
+
+        function renderToolbar(){
+            const toolbar=quill.getModule('toolbar');
+            toolbar.controls.forEach(([name,input])=>{
+                if(name==='clean')return;
+                if(input.tagName==='SELECT'){
+                    const option=chosen[name]
+                        ?Array.from(input.options).find(item=>item.value===chosen[name])
+                        :input.querySelector('option[selected]');
+                    if(option)option.selected=true;
+                    else input.selectedIndex=-1;
+                }else{
+                    input.classList.toggle('ql-active',!!chosen[name]);
+                    input.setAttribute('aria-pressed',String(!!chosen[name]));
+                }
+            });
+            quill.theme.pickers?.forEach(picker=>picker.update());
+        }
+
+        function chooseInline(name,value){
+            const range=quill.getSelection(true);
+            setChosen(name,value);
+            if(range.length>0)quill.formatText(range.index,range.length,name,value||false,'user');
+            renderToolbar();
+        }
+
+        function chooseAlign(value){
             const range=quill.getSelection(true);
             const next=value||false;
-            if(range.length>0){quill.format('align',next,'user');return;}
-            const formats=quill.getFormat(range);
-            if((formats.align||false)===next)return;
-            const[line,offset]=quill.getLine(range.index);
-            if(line.length()<=1){quill.format('align',next,'user');return;}
-            const previous=formats.align||false;
-            const atStart=offset===0;
-            const atEnd=offset===line.length()-1;
-            let target=range.index;
-            if(atEnd){
-                quill.insertText(range.index,'\n','user');
-                target=range.index+1;
-            }else if(atStart){
-                quill.insertText(range.index,'\n','user');
-                quill.formatLine(range.index+1,1,'align',previous,'user');
-            }else{
-                quill.insertText(range.index,'\n\n','user');
-                target=range.index+1;
-                quill.formatLine(range.index,1,'align',previous,'user');
-                quill.formatLine(range.index+2,1,'align',previous,'user');
+            setChosen('align',next);
+            if(range.length>0){
+                quill.formatLine(range.index,range.length,'align',next,'user');
+                renderToolbar();
+                return;
             }
-            quill.formatLine(target,1,'align',next,'user');
-            quill.setSelection(target,0,'silent');
-            Object.entries(formats).forEach(([name,format])=>{
-                if(name!=='align')quill.format(name,format,'user');
-            });
+            const[line,offset]=quill.getLine(range.index);
+            const previous=quill.getFormat(range.index,0).align||false;
+            if(previous!==next){
+                if(line.length()<=1){
+                    quill.formatLine(range.index,1,'align',next,'user');
+                }else if(offset===line.length()-1){
+                    quill.insertText(range.index,'\n','user');
+                    quill.formatLine(range.index+1,1,'align',next,'user');
+                    quill.setSelection(range.index+1,0,'silent');
+                }else if(offset===0){
+                    quill.insertText(range.index,'\n','user');
+                    quill.formatLine(range.index,1,'align',next,'user');
+                    quill.formatLine(range.index+1,1,'align',previous,'user');
+                    quill.setSelection(range.index,0,'silent');
+                }else{
+                    quill.insertText(range.index,'\n\n','user');
+                    quill.formatLine(range.index,1,'align',previous,'user');
+                    quill.formatLine(range.index+1,1,'align',next,'user');
+                    quill.formatLine(range.index+2,1,'align',previous,'user');
+                    quill.setSelection(range.index+1,0,'silent');
+                }
+            }
+            renderToolbar();
         }
 
-        function clearStyle(){
+        function chooseClear(){
             const range=quill.getSelection(true);
-            if(range.length>0){quill.removeFormat(range.index,range.length,'user');return;}
-            if(quill.getFormat(range).align)applyAlign(false);
-            Object.keys(quill.getFormat(quill.getSelection(true))).forEach(name=>{
-                if(name!=='align')quill.format(name,false,'user');
+            if(range.length>0){
+                quill.removeFormat(range.index,range.length,'user');
+                renderToolbar();
+                return;
+            }
+            chosen={};
+            chooseAlign(false);
+        }
+
+        function applyChosenToInserted(delta){
+            const ranges=[];
+            let index=0;
+            delta.ops.forEach(op=>{
+                if(typeof op.retain==='number'){index+=op.retain;return;}
+                if(op.insert===undefined)return;
+                const length=typeof op.insert==='string'?op.insert.length:1;
+                ranges.push([index,index+length]);
+                index+=length;
+            });
+            if(!ranges.length)return;
+            const inserted=position=>ranges.some(([start,end])=>position>=start&&position<end);
+            ranges.forEach(([start,end])=>{
+                INLINE_FORMATS.forEach(name=>{
+                    quill.formatText(start,end-start,name,chosen[name]||false,'api');
+                });
+                quill.getLines(start,end-start+1).forEach(line=>{
+                    const lineStart=quill.getIndex(line);
+                    const textLength=line.length()-1;
+                    const isNewLine=Array.from({length:textLength},(_,i)=>lineStart+i).every(inserted);
+                    if(isNewLine)quill.formatLine(lineStart,1,'align',chosen.align||false,'api');
+                });
             });
         }
 
-        const lineStyles=new WeakMap();
-
-        function inlineFormats(range){
-            return Object.fromEntries(Object.entries(quill.getFormat(range)).filter(([name,value])=>name!=='align'&&!Array.isArray(value)));
+        function keepPlainText(node,delta){
+            delta.ops=delta.ops.filter(op=>typeof op.insert==='string').map(op=>({insert:op.insert}));
+            return delta;
         }
 
-        function refreshToolbar(){
-            const range=quill.getSelection();
-            if(!range)return;
-            quill.getModule('toolbar').update(range);
-            quill.theme.pickers.forEach(picker=>picker.update());
-        }
-
-        function emptyLineAtCursor(){
-            const range=quill.getSelection();
-            if(!range||range.length>0)return null;
-            const[line]=quill.getLine(range.index);
-            return line&&line.length()<=1?line:null;
-        }
-
-        function rememberLineStyle(){
-            const line=emptyLineAtCursor();
-            if(line)lineStyles.set(line,inlineFormats(quill.getSelection()));
-        }
-
-        function keepStyle(styles){
-            Object.entries(styles).forEach(([name,value])=>quill.format(name,value,'user'));
-            refreshToolbar();
+        function shortcut(key,name){
+            return{key,shortKey:true,handler(){chooseInline(name,!chosen[name]);return false;}};
         }
 
         function initCanvas(){
@@ -245,14 +289,18 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
                         if(templates[i].id===selectedTemplate.id){el.classList.add('active');el.setAttribute('aria-pressed','true');}
                     });
                     launchEditor();
+                    chosen={...(existingDraft.style||{})};
                     quill.setContents(existingDraft.delta||[{insert:existingDraft.text}]);
                     quill.setSelection(quill.getLength()-1,0,'silent');
                     updateWordCount();
+                    renderToolbar();
                     hasUnsavedProgress=true;
                     showToast('Draft restored.');
                 };
                 document.getElementById('draft-discard-btn').onclick=()=>{
                     clearDraft();
+                    chosen={};
+                    renderToolbar();
                     banner.style.display='none';
                     showToast('Draft discarded.');
                 };
@@ -268,8 +316,16 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
 
             quill=new Quill('#editor',{
                 theme:'snow',
+                formats:[...INLINE_FORMATS,'align'],
                 placeholder:'Start writing whatever is on your mind…',
                 modules:{
+                    keyboard:{
+                        bindings:{
+                            bold:shortcut('b','bold'),
+                            italic:shortcut('i','italic'),
+                            underline:shortcut('u','underline')
+                        }
+                    },
                     toolbar:{
                         container:[
                             [{'font':[false,...Object.keys(FONT_MAP)]}],
@@ -280,8 +336,16 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
                             ['clean']
                         ],
                         handlers:{
-                            align:applyAlign,
-                            clean:clearStyle
+                            font:value=>chooseInline('font',value),
+                            size:value=>chooseInline('size',value),
+                            bold:value=>chooseInline('bold',value),
+                            italic:value=>chooseInline('italic',value),
+                            underline:value=>chooseInline('underline',value),
+                            strike:value=>chooseInline('strike',value),
+                            color:value=>chooseInline('color',value),
+                            background:value=>chooseInline('background',value),
+                            align:chooseAlign,
+                            clean:chooseClear
                         }
                     }
                 }
@@ -290,39 +354,18 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
             const saveBtn=document.getElementById('save-btn');
             saveBtn.disabled=true;
 
-            quill.keyboard.addBinding({key:'Enter',shiftKey:null},range=>{
-                const styles=inlineFormats(range);
-                queueMicrotask(()=>{
-                    keepStyle(styles);
-                    rememberLineStyle();
-                    const current=quill.getSelection();
-                    if(!current||current.index<1)return;
-                    const[previous]=quill.getLine(current.index-1);
-                    if(previous&&previous.length()<=1)lineStyles.set(previous,styles);
-                });
-                return true;
-            });
-            const enterBindings=quill.keyboard.bindings.Enter;
-            enterBindings.unshift(enterBindings.pop());
+            quill.getModule('toolbar').update=renderToolbar;
+            quill.clipboard.addMatcher(Node.ELEMENT_NODE,keepPlainText);
 
-            quill.on('selection-change',(range,oldRange,source)=>{
-                if(source!=='user'||!range)return;
-                queueMicrotask(()=>{
-                    const line=emptyLineAtCursor();
-                    if(line&&lineStyles.has(line))keepStyle(lineStyles.get(line));
-                });
-            });
+            const changeHistory=quill.history.change.bind(quill.history);
+            quill.history.change=(source,destination)=>{
+                restoringHistory=true;
+                changeHistory(source,destination);
+                restoringHistory=false;
+            };
 
-            const syncStyle=()=>setTimeout(()=>{
-                rememberLineStyle();
-                refreshToolbar();
-            },0);
-            quill.getModule('toolbar').container.addEventListener('click',syncStyle);
-            quill.root.addEventListener('keyup',event=>{
-                if(event.ctrlKey||event.metaKey)syncStyle();
-            });
-
-            quill.on('text-change',()=>{
+            quill.on('text-change',(delta,oldDelta,source)=>{
+                if(source==='user'&&!restoringHistory)applyChosenToInserted(delta);
                 const text=quill.getText().trim();
                 saveBtn.disabled=text.length<=10;
                 updateWordCount();
