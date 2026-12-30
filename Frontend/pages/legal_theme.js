@@ -1,0 +1,1 @@
+try{document.documentElement.setAttribute('data-theme',localStorage.getItem('mindnook_theme')||'dark');}catch(e){}
