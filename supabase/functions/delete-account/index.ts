@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
-import { enforceRateLimit, jsonResponse, withCors } from "../_shared/common.ts";
+import { enforceRateLimit, jsonResponse, withCors, publishableKey, secretKey } from "../_shared/common.ts";
 
 const CONFIRMATION_PHRASE = "DELETE MY ACCOUNT";
 
@@ -8,8 +8,8 @@ Deno.serve(withCors(async (req) => {
     if (req.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-    const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-    const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const ANON_KEY = publishableKey();
+    const SERVICE_ROLE_KEY = secretKey();
 
     const authHeader = req.headers.get("Authorization") || "";
     const token = authHeader.replace("Bearer ", "").trim();

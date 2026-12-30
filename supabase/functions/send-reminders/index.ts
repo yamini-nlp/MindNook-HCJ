@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
-import { fetchAllRows, jsonResponse } from "../_shared/common.ts";
+import { fetchAllRows, jsonResponse, secretKey } from "../_shared/common.ts";
 import { signUnsubscribe } from "../_shared/unsubscribe.ts";
 
 const SLOT_HOURS: Record<string, number> = { "Morning": 8, "Afternoon": 14, "Night": 21, "Late Night": 23 };
@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
     const functionsUrl = `${(Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "")}/functions/v1`;
     if (!resendKey || !from || !unsubscribeSecret) return jsonResponse({ error: "Server configuration error" }, 500);
 
-    const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+    const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", secretKey());
 
     const { data: rows, error } = await fetchAllRows((start, end) =>
       admin

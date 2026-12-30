@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
-import { jsonResponse, withCors } from "../_shared/common.ts";
+import { jsonResponse, withCors, secretKey } from "../_shared/common.ts";
 import { verifyUnsubscribe } from "../_shared/unsubscribe.ts";
 
 Deno.serve(withCors(async (req) => {
@@ -18,7 +18,7 @@ Deno.serve(withCors(async (req) => {
     const valid = await verifyUnsubscribe(Deno.env.get("UNSUBSCRIBE_SECRET") ?? "", userId, token);
     if (!valid) return jsonResponse({ error: "Invalid unsubscribe link" }, 403);
 
-    const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+    const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", secretKey());
     const { error } = await admin.from("user_preferences").update({ email_reminders: false }).eq("user_id", userId);
     if (error) return jsonResponse({ error: "Could not unsubscribe" }, 500);
 

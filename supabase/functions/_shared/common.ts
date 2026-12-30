@@ -91,3 +91,17 @@ export async function fetchAllRows(build: (from: number, to: number) => any, max
   }
   return { data: rows, error: null };
 }
+
+function apiKey(dictionary: string, legacy: string): string {
+  const env = (globalThis as any).Deno?.env;
+  try {
+    const key = JSON.parse(env?.get(dictionary) || "{}").default;
+    if (key) return key;
+  } catch {
+    console.error(`${dictionary} is not valid JSON`);
+  }
+  return env?.get(legacy) ?? "";
+}
+
+export const publishableKey = () => apiKey("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
+export const secretKey = () => apiKey("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");

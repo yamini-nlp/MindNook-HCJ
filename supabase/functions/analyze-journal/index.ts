@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
 import { MODERATION_CATEGORIES, MODERATION_PROMPT_TEMPLATE } from "./moderation_prompt.ts";
-import { ConsentScopes, DEFAULT_MODEL, GROQ_URL, groqPayload, jsonResponse, loadConsent, withCors } from "../_shared/common.ts";
+import { ConsentScopes, DEFAULT_MODEL, GROQ_URL, groqPayload, jsonResponse, loadConsent, withCors, publishableKey, secretKey } from "../_shared/common.ts";
 import { hasAcuteRisk, SAFETY_REPLY } from "../_shared/safety.ts";
 import { classifyAcuteRisk } from "../_shared/crisis_classifier.ts";
 
@@ -139,7 +139,7 @@ async function moderateAndLog(key: string, userId: string, entryId: number | nul
     : result.violations.map((v) => ({ ...v, action_taken: result.safe ? "allowed" : "regenerated" }));
   if (events.length) {
     try {
-      const serviceClient = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+      const serviceClient = createClient(Deno.env.get("SUPABASE_URL") ?? "", secretKey());
       await serviceClient.from("moderation_events").insert(events.map((e) => ({ user_id: userId, entry_id: entryId, ...e })));
     } catch (err) {
       console.error("moderation log failed:", err);
@@ -221,7 +221,7 @@ Deno.serve(withCors(async (req) => {  if (req.method !== "POST") return jsonResp
     if (!authHeader) return jsonResponse({ error: "Unauthorized" }, 401);
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+      publishableKey(),
       { global: { headers: { Authorization: authHeader } } },
     );
     const { data: { user }, error: userError } = await supabase.auth.getUser();

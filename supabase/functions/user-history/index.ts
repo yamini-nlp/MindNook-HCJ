@@ -1,10 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
-import { enforceRateLimit, fetchAllRows, jsonResponse, withCors } from "../_shared/common.ts";
+import { enforceRateLimit, fetchAllRows, jsonResponse, withCors, publishableKey } from "../_shared/common.ts";
 
 Deno.serve(withCors(async (req) => {
   try {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-    const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    const ANON_KEY = publishableKey();
 
     const authHeader = req.headers.get("Authorization") || "";
     const token = authHeader.replace("Bearer ", "").trim();

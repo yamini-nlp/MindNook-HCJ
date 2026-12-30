@@ -5,3 +5,27 @@ verify_jwt = false
 
 [functions.unsubscribe]
 verify_jwt = false
+
+[functions.analyze-journal]
+verify_jwt = false
+
+[functions.pragmatic-analysis]
+verify_jwt = false
+
+[functions.preference-learning]
+verify_jwt = false
+
+[functions.research-metrics]
+verify_jwt = false
+
+[functions.privacy-export]
+verify_jwt = false
+
+[functions.privacy-delete]
+verify_jwt = false
+
+[functions.user-history]
+verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = false
