@@ -91,8 +91,11 @@
 
         .ql-toolbar.ql-snow{background:var(--card)!important;border:1px solid var(--border2)!important;border-radius:50px!important;padding:8px 22px!important;margin-bottom:20px;box-shadow:0 2px 18px rgba(0,0,0,0.18);display:flex;align-items:center;justify-content:center;width:fit-content;gap:2px}
         .ql-toolbar.ql-snow .ql-formats{margin-right:10px!important;display:flex;align-items:center}
-        .ql-toolbar.ql-snow .ql-stroke{stroke:var(--text2)!important}
-        .ql-toolbar.ql-snow .ql-fill{fill:var(--text2)!important}
+        .ql-toolbar.ql-snow .ql-stroke:not(.ql-color-label){stroke:var(--text2)!important}
+        .ql-toolbar.ql-snow .ql-fill:not(.ql-color-label){fill:var(--text2)!important}
+        .ql-toolbar.ql-snow .ql-color-label.ql-stroke{stroke:var(--text2)}
+        .ql-toolbar.ql-snow .ql-color-label.ql-fill{fill:var(--text2)}
+        .ql-toolbar.ql-snow .ql-color-picker .ql-picker-item:not([data-value]){background:linear-gradient(45deg,transparent 43%,#e60000 43%,#e60000 57%,transparent 57%),#fff}
         .ql-toolbar.ql-snow button{border-radius:8px;transition:background 0.15s}
         .ql-toolbar.ql-snow button:hover{background:rgba(217,197,178,0.08)}
         .ql-toolbar.ql-snow button:hover .ql-stroke,.ql-toolbar.ql-snow button.ql-active .ql-stroke{stroke:var(--gold)!important}
@@ -140,7 +143,7 @@
         .ql-toolbar.ql-snow .ql-picker.ql-size .ql-picker-label{width:100%;padding-right:26px!important;font-size:0.82rem}
 
         .ql-container.ql-snow{border:none!important;width:100%;max-width:800px;margin:0 auto}
-        .ql-editor{background-color:#fff!important;min-height:75vh;padding:50px!important;box-shadow:0 4px 40px rgba(0,0,0,0.3);border-radius:4px;font-family:'Times New Roman',serif!important;font-size:1.1rem!important;color:#333!important}
+        .ql-editor{background-color:#fff!important;min-height:75vh;padding:50px!important;box-shadow:0 4px 40px rgba(0,0,0,0.3);border-radius:4px;font-family:'Times New Roman',serif!important;font-size:18px!important;color:#333!important}
         .ql-editor.ql-blank::before{color:rgba(0,0,0,0.35)!important;font-style:normal!important}
 
         .ql-editor .ql-font-times{font-family:'Times New Roman',Times,serif!important}
@@ -200,9 +203,11 @@
         .ql-picker.ql-font .ql-picker-label[data-value="rockhand"]::before,.ql-picker.ql-font .ql-picker-item[data-value="rockhand"]::before{content:'Rockwell'!important;font-family:'Rockwell',cursive}
         .ql-picker.ql-font .ql-picker-label[data-value="snell-roundhand"]::before,.ql-picker.ql-font .ql-picker-item[data-value="snell-roundhand"]::before{content:'Snell Roundhand'!important;font-family:'Snell Roundhand',cursive}
         .ql-picker.ql-font .ql-picker-label[data-value="papyrus"]::before,.ql-picker.ql-font .ql-picker-item[data-value="papyrus"]::before{content:'Papyrus'!important;font-family:'Papyrus',fantasy}
-        .ql-picker.ql-size .ql-picker-label::before{content:'10px'!important}
+        .ql-picker.ql-size .ql-picker-label::before{content:'18px'!important}
         .ql-picker.ql-size .ql-picker-label[data-value]::before{content:attr(data-value)!important}
         .ql-picker.ql-size .ql-picker-item::before{content:attr(data-value)!important}
+        .theme-noir .ql-picker.ql-font .ql-picker-label:not([data-value])::before{content:'Snell Roundhand'!important}
+        .theme-midnight .ql-editor [style*="color"]{text-shadow:0 0 5px currentColor}
 
         .mn-toast-stack{position:fixed;top:24px;left:50%;transform:translateX(-50%);z-index:99998;display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none}
         .mn-toast{pointer-events:auto;background:var(--card2);border:1px solid var(--border2);color:var(--text);padding:12px 22px;border-radius:50px;font-size:0.82rem;box-shadow:0 8px 28px rgba(0,0,0,0.35);display:flex;align-items:center;gap:10px;animation:mn-toast-in 0.25s ease;max-width:90vw}
@@ -232,7 +237,8 @@
             .ql-toolbar.ql-snow{border-radius:12px!important;padding:6px 12px!important;flex-wrap:wrap;width:100%!important}
             .ql-toolbar.ql-snow .ql-picker.ql-font{width:150px}
             .ql-container.ql-snow{max-width:100%}
-            .ql-editor{padding:24px 18px!important;font-size:1rem!important;min-height:60vh}
+            .ql-editor{padding:24px 18px!important;font-size:16px!important;min-height:60vh}
+            .ql-picker.ql-size .ql-picker-label::before{content:'16px'!important}
         }
         @media(max-width:380px){
             .canvas-grid{grid-template-columns:1fr 1fr;gap:10px}
