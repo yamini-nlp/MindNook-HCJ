@@ -7,6 +7,7 @@
     <link rel="icon" type="image/x-icon" href="./images/mindnook-logo.ico">
     <link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" integrity="sha384-VvSC4PGxeMkOaAmyuDGZECjY2dkqdO/IdBYBUK+BCYNc3WIvRxHLUzQ5OSgUaMA7" crossorigin="anonymous" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville&family=Dancing+Script&family=Libre+Caslon+Display&family=Caveat&family=Rock+Salt&family=Cinzel&family=Anton&family=Patrick+Hand&family=Uncial+Antiqua&family=Kalam&family=EB+Garamond&family=Arvo&family=Great+Vibes&family=IM+Fell+English&display=swap" rel="stylesheet">
     <link href="explanation_panel.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
     <script src="env.js"></script>
@@ -89,7 +90,7 @@
 
         .paper-container{display:flex;flex-direction:column;align-items:center;padding:32px 20px}
 
-        .ql-toolbar.ql-snow{background:var(--card)!important;border:1px solid var(--border2)!important;border-radius:50px!important;padding:8px 22px!important;margin-bottom:20px;box-shadow:0 2px 18px rgba(0,0,0,0.18);display:flex;align-items:center;justify-content:center;width:fit-content;gap:2px}
+        .ql-toolbar.ql-snow{background:var(--card)!important;border:1px solid var(--border2)!important;border-radius:50px!important;padding:8px 22px!important;margin:0 auto 20px;flex-wrap:wrap;max-width:100%;position:relative;z-index:25;box-shadow:0 2px 18px rgba(0,0,0,0.18);display:flex;align-items:center;justify-content:center;width:fit-content;gap:2px}
         .ql-toolbar.ql-snow .ql-formats{margin-right:10px!important;display:flex;align-items:center}
         .ql-toolbar.ql-snow .ql-stroke:not(.ql-color-label){stroke:var(--text2)!important}
         .ql-toolbar.ql-snow .ql-fill:not(.ql-color-label){fill:var(--text2)!important}
@@ -103,64 +104,58 @@
         .ql-toolbar.ql-snow button.ql-active{background:rgba(217,197,178,0.12)}
 
         .ql-toolbar.ql-snow .ql-picker{height:28px}
-        .ql-toolbar.ql-snow .ql-picker-label{color:var(--text2)!important;border-radius:8px;display:flex!important;align-items:center;padding-left:10px!important;transition:background 0.15s}
+        .ql-toolbar.ql-snow .ql-picker-label{color:var(--text2)!important;border-radius:8px;transition:background 0.15s}
         .ql-toolbar.ql-snow .ql-picker-label:hover{color:var(--gold)!important;background:rgba(217,197,178,0.08)}
         .ql-toolbar.ql-snow .ql-picker-label.ql-active{color:var(--gold)!important}
-        .ql-toolbar.ql-snow .ql-picker-label svg{right:8px!important}
-        .ql-toolbar.ql-snow .ql-picker-options{background:var(--card2)!important;border:1px solid var(--border2)!important;border-radius:12px!important;color:var(--text)!important;padding:6px!important;box-shadow:0 8px 30px rgba(0,0,0,0.35);max-height:260px;overflow-y:auto}
-        .ql-toolbar.ql-snow .ql-picker-item{color:var(--text2)!important;border-radius:6px;padding:6px 12px!important}
-        .ql-toolbar.ql-snow .ql-picker-item:hover{color:var(--gold)!important;background:rgba(217,197,178,0.08)!important}
-        .ql-toolbar.ql-snow .ql-picker-item.ql-selected{color:var(--gold)!important}
+        .ql-toolbar.ql-snow .ql-picker-label:hover .ql-stroke:not(.ql-color-label),.ql-toolbar.ql-snow .ql-picker-label.ql-active .ql-stroke:not(.ql-color-label){stroke:var(--gold)!important}
+        .ql-toolbar.ql-snow .ql-picker-options{background:var(--bg2)!important;border:1px solid var(--border2)!important;border-radius:12px!important;color:var(--text)!important;box-shadow:0 8px 30px rgba(0,0,0,0.35);z-index:30}
 
         .ql-toolbar.ql-snow .ql-picker.ql-font{width:176px}
-        .ql-toolbar.ql-snow .ql-picker.ql-font .ql-picker-label{
-            width:100%;
-            padding-right:28px!important;
-            font-size:0.82rem;
-            white-space:nowrap;
-            overflow:hidden;
-            text-overflow:ellipsis;
-        }
-        .ql-toolbar.ql-snow .ql-picker.ql-font .ql-picker-label::before{
-            display:inline-block;
-            max-width:100%;
-            overflow:hidden;
-            text-overflow:ellipsis;
-            white-space:nowrap;
-            line-height:26px;
-        }
+        .ql-toolbar.ql-snow .ql-picker.ql-size{width:108px}
+        .ql-toolbar.ql-snow .ql-picker.ql-font .ql-picker-label,.ql-toolbar.ql-snow .ql-picker.ql-size .ql-picker-label{display:flex;align-items:center;width:100%;padding:0 28px 0 10px;font-size:0.82rem;white-space:nowrap;overflow:hidden}
+        .ql-toolbar.ql-snow .ql-picker.ql-font .ql-picker-label svg,.ql-toolbar.ql-snow .ql-picker.ql-size .ql-picker-label svg{right:6px}
+        .ql-toolbar.ql-snow .ql-picker.ql-font .ql-picker-label::before{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:26px}
+        .ql-toolbar.ql-snow .ql-picker.ql-font .ql-picker-options,.ql-toolbar.ql-snow .ql-picker.ql-size .ql-picker-options{max-height:260px;overflow-y:auto;padding:6px}
         .ql-toolbar.ql-snow .ql-picker.ql-font .ql-picker-options{width:220px}
-        .ql-toolbar.ql-snow .ql-picker.ql-font .ql-picker-item::before{
-            display:inline-block;
-            max-width:100%;
-            overflow:hidden;
-            text-overflow:ellipsis;
-            white-space:nowrap;
-            vertical-align:middle;
-        }
+        .ql-toolbar.ql-snow .ql-picker.ql-font .ql-picker-item,.ql-toolbar.ql-snow .ql-picker.ql-size .ql-picker-item{color:var(--text2)!important;border-radius:6px;height:auto;padding:4px 12px;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .ql-toolbar.ql-snow .ql-picker.ql-font .ql-picker-item:hover,.ql-toolbar.ql-snow .ql-picker.ql-size .ql-picker-item:hover{color:var(--gold)!important;background:rgba(217,197,178,0.08)}
+        .ql-toolbar.ql-snow .ql-picker.ql-font .ql-picker-item.ql-selected,.ql-toolbar.ql-snow .ql-picker.ql-size .ql-picker-item.ql-selected{color:var(--gold)!important;background:rgba(217,197,178,0.14)}
 
-        .ql-toolbar.ql-snow .ql-picker.ql-size{width:88px}
-        .ql-toolbar.ql-snow .ql-picker.ql-size .ql-picker-label{width:100%;padding-right:26px!important;font-size:0.82rem}
+        .ql-toolbar.ql-snow .ql-picker.ql-align,.ql-toolbar.ql-snow .ql-picker.ql-color-picker{width:32px}
+        .ql-toolbar.ql-snow .ql-picker.ql-align .ql-picker-label,.ql-toolbar.ql-snow .ql-picker.ql-color-picker .ql-picker-label{display:flex;align-items:center;justify-content:center;width:32px;height:28px;padding:0}
+        .ql-toolbar.ql-snow .ql-picker.ql-align .ql-picker-label svg,.ql-toolbar.ql-snow .ql-picker.ql-color-picker .ql-picker-label svg{position:static;width:20px;height:20px;margin:0;transform:none}
+
+        .ql-toolbar.ql-snow .ql-picker.ql-align .ql-picker-options{width:44px;padding:5px;left:-6px}
+        .ql-toolbar.ql-snow .ql-picker.ql-align.ql-expanded .ql-picker-options{display:flex;flex-direction:column;gap:4px}
+        .ql-toolbar.ql-snow .ql-picker.ql-align .ql-picker-item{display:flex;align-items:center;justify-content:center;width:32px;height:30px;padding:0;margin:0;border-radius:8px}
+        .ql-toolbar.ql-snow .ql-picker.ql-align .ql-picker-item svg{width:20px;height:20px}
+        .ql-toolbar.ql-snow .ql-picker.ql-align .ql-picker-item:hover,.ql-toolbar.ql-snow .ql-picker.ql-align .ql-picker-item.ql-selected{background:rgba(217,197,178,0.14)}
+        .ql-toolbar.ql-snow .ql-picker.ql-align .ql-picker-item:hover .ql-stroke,.ql-toolbar.ql-snow .ql-picker.ql-align .ql-picker-item.ql-selected .ql-stroke{stroke:var(--gold)!important}
+
+        .ql-toolbar.ql-snow .ql-picker.ql-color-picker .ql-picker-options{width:198px;padding:8px;left:-83px}
+        .ql-toolbar.ql-snow .ql-picker.ql-color-picker.ql-expanded .ql-picker-options{display:grid;grid-template-columns:repeat(7,20px);gap:6px}
+        .ql-toolbar.ql-snow .ql-picker.ql-color-picker .ql-picker-item{float:none;width:20px;height:20px;margin:0;padding:0;border-radius:4px;border:1px solid var(--border2)}
+        .ql-toolbar.ql-snow .ql-picker.ql-color-picker .ql-picker-item:hover,.ql-toolbar.ql-snow .ql-picker.ql-color-picker .ql-picker-item.ql-selected{border:2px solid var(--gold2)}
 
         .ql-container.ql-snow{border:none!important;width:100%;max-width:800px;margin:0 auto}
         .ql-editor{background-color:#fff!important;min-height:75vh;padding:50px!important;box-shadow:0 4px 40px rgba(0,0,0,0.3);border-radius:4px;font-family:'Times New Roman',serif!important;font-size:18px!important;color:#333!important}
         .ql-editor.ql-blank::before{color:rgba(0,0,0,0.35)!important;font-style:normal!important}
 
         .ql-editor .ql-font-times{font-family:'Times New Roman',Times,serif!important}
-        .ql-editor .ql-font-bookman{font-family:'Bookman Old Style',serif!important}
-        .ql-editor .ql-font-apple-chancery{font-family:'Apple Chancery',cursive!important}
-        .ql-editor .ql-font-big-caslon{font-family:'Big Caslon',serif!important}
-        .ql-editor .ql-font-bradley-hand{font-family:'Bradley Hand',cursive!important}
-        .ql-editor .ql-font-chalkduster{font-family:'Chalkduster',cursive!important}
-        .ql-editor .ql-font-copperplate{font-family:'Copperplate',serif!important}
-        .ql-editor .ql-font-impact{font-family:'Impact',sans-serif!important}
-        .ql-editor .ql-font-market-felt{font-family:'Market Felt',cursive!important}
-        .ql-editor .ql-font-luminari{font-family:'Luminari',fantasy!important}
-        .ql-editor .ql-font-noteworthy{font-family:'Noteworthy',sans-serif!important}
-        .ql-editor .ql-font-palatino{font-family:'Palatino',serif!important}
-        .ql-editor .ql-font-rockhand{font-family:'Rockwell',cursive!important}
-        .ql-editor .ql-font-snell-roundhand{font-family:'Snell Roundhand',cursive!important}
-        .ql-editor .ql-font-papyrus{font-family:'Papyrus',fantasy!important}
+        .ql-editor .ql-font-bookman{font-family:'Bookman Old Style','Libre Baskerville',serif!important}
+        .ql-editor .ql-font-apple-chancery{font-family:'Apple Chancery','Dancing Script',cursive!important}
+        .ql-editor .ql-font-big-caslon{font-family:'Big Caslon','Libre Caslon Display',serif!important}
+        .ql-editor .ql-font-bradley-hand{font-family:'Bradley Hand','Caveat',cursive!important}
+        .ql-editor .ql-font-chalkduster{font-family:'Chalkduster','Rock Salt',cursive!important}
+        .ql-editor .ql-font-copperplate{font-family:'Copperplate','Cinzel',serif!important}
+        .ql-editor .ql-font-impact{font-family:'Impact','Anton',sans-serif!important}
+        .ql-editor .ql-font-market-felt{font-family:'Market Felt','Patrick Hand',cursive!important}
+        .ql-editor .ql-font-luminari{font-family:'Luminari','Uncial Antiqua',fantasy!important}
+        .ql-editor .ql-font-noteworthy{font-family:'Noteworthy','Kalam',cursive!important}
+        .ql-editor .ql-font-palatino{font-family:'Palatino','Palatino Linotype','EB Garamond',serif!important}
+        .ql-editor .ql-font-rockhand{font-family:'Rockwell','Arvo',serif!important}
+        .ql-editor .ql-font-snell-roundhand{font-family:'Snell Roundhand','Great Vibes',cursive!important}
+        .ql-editor .ql-font-papyrus{font-family:'Papyrus','IM Fell English',fantasy!important}
 
         .ql-toolbar.ql-snow .ql-picker.ql-align .ql-picker-label::before,
         .ql-toolbar.ql-snow .ql-picker.ql-align .ql-picker-item::before{
@@ -182,31 +177,29 @@
         .theme-minimal .ql-editor{background-color:#ffffff!important;color:#333!important}
         .theme-matcha .ql-editor{background:linear-gradient(180deg,#d1e2c4 0%,#f0f7ea 20%,#ffffff 100%)!important;color:#3e5a2e!important;border:2px solid #a8c69f!important}
         .theme-sunset .ql-editor{background:linear-gradient(180deg,#ffef96 0%,#ffb458 50%,#f96161 100%)!important;color:#fffaf0!important}
-        .theme-noir .ql-editor{background-color:#000000!important;color:#d4af37!important;font-family:'Snell Roundhand',cursive!important}
+        .theme-noir .ql-editor{background-color:#000000!important;color:#d4af37!important;font-family:'Snell Roundhand','Great Vibes',cursive!important}
         .theme-ocean .ql-editor{background:linear-gradient(180deg,#001f3f 0%,#003366 50%,#005b96 100%)!important;color:#e0f7fa!important}
 
         .ql-size-10px{font-size:10px!important}.ql-size-11px{font-size:11px!important}.ql-size-12px{font-size:12px!important}.ql-size-13px{font-size:13px!important}.ql-size-14px{font-size:14px!important}.ql-size-15px{font-size:15px!important}.ql-size-16px{font-size:16px!important}.ql-size-17px{font-size:17px!important}.ql-size-18px{font-size:18px!important}.ql-size-19px{font-size:19px!important}.ql-size-20px{font-size:20px!important}.ql-size-21px{font-size:21px!important}.ql-size-22px{font-size:22px!important}.ql-size-23px{font-size:23px!important}.ql-size-24px{font-size:24px!important}.ql-size-25px{font-size:25px!important}.ql-size-26px{font-size:26px!important}.ql-size-27px{font-size:27px!important}.ql-size-28px{font-size:28px!important}.ql-size-29px{font-size:29px!important}.ql-size-30px{font-size:30px!important}
 
-        .ql-picker.ql-font .ql-picker-label::before{content:'Times'!important}
-        .ql-picker.ql-font .ql-picker-label[data-value="times"]::before,.ql-picker.ql-font .ql-picker-item[data-value="times"]::before{content:'Times'!important}
-        .ql-picker.ql-font .ql-picker-label[data-value="bookman"]::before,.ql-picker.ql-font .ql-picker-item[data-value="bookman"]::before{content:'Bookman'!important}
-        .ql-picker.ql-font .ql-picker-label[data-value="apple-chancery"]::before,.ql-picker.ql-font .ql-picker-item[data-value="apple-chancery"]::before{content:'Apple Chancery'!important;font-family:'Apple Chancery',cursive}
-        .ql-picker.ql-font .ql-picker-label[data-value="big-caslon"]::before,.ql-picker.ql-font .ql-picker-item[data-value="big-caslon"]::before{content:'Big Caslon'!important;font-family:'Big Caslon',serif}
-        .ql-picker.ql-font .ql-picker-label[data-value="bradley-hand"]::before,.ql-picker.ql-font .ql-picker-item[data-value="bradley-hand"]::before{content:'Bradley Hand'!important;font-family:'Bradley Hand',cursive}
-        .ql-picker.ql-font .ql-picker-label[data-value="chalkduster"]::before,.ql-picker.ql-font .ql-picker-item[data-value="chalkduster"]::before{content:'Chalkduster'!important;font-family:'Chalkduster',cursive}
-        .ql-picker.ql-font .ql-picker-label[data-value="copperplate"]::before,.ql-picker.ql-font .ql-picker-item[data-value="copperplate"]::before{content:'Copperplate'!important;font-family:'Copperplate',serif}
-        .ql-picker.ql-font .ql-picker-label[data-value="impact"]::before,.ql-picker.ql-font .ql-picker-item[data-value="impact"]::before{content:'Impact'!important;font-family:'Impact',sans-serif}
-        .ql-picker.ql-font .ql-picker-label[data-value="market-felt"]::before,.ql-picker.ql-font .ql-picker-item[data-value="market-felt"]::before{content:'Market Felt'!important;font-family:'Market Felt',cursive}
-        .ql-picker.ql-font .ql-picker-label[data-value="luminari"]::before,.ql-picker.ql-font .ql-picker-item[data-value="luminari"]::before{content:'Luminari'!important;font-family:'Luminari',fantasy}
-        .ql-picker.ql-font .ql-picker-label[data-value="noteworthy"]::before,.ql-picker.ql-font .ql-picker-item[data-value="noteworthy"]::before{content:'Noteworthy'!important;font-family:'Noteworthy',sans-serif}
-        .ql-picker.ql-font .ql-picker-label[data-value="palatino"]::before,.ql-picker.ql-font .ql-picker-item[data-value="palatino"]::before{content:'Palatino'!important;font-family:'Palatino',serif}
-        .ql-picker.ql-font .ql-picker-label[data-value="rockhand"]::before,.ql-picker.ql-font .ql-picker-item[data-value="rockhand"]::before{content:'Rockwell'!important;font-family:'Rockwell',cursive}
-        .ql-picker.ql-font .ql-picker-label[data-value="snell-roundhand"]::before,.ql-picker.ql-font .ql-picker-item[data-value="snell-roundhand"]::before{content:'Snell Roundhand'!important;font-family:'Snell Roundhand',cursive}
-        .ql-picker.ql-font .ql-picker-label[data-value="papyrus"]::before,.ql-picker.ql-font .ql-picker-item[data-value="papyrus"]::before{content:'Papyrus'!important;font-family:'Papyrus',fantasy}
-        .ql-picker.ql-size .ql-picker-label::before{content:'18px'!important}
-        .ql-picker.ql-size .ql-picker-label[data-value]::before{content:attr(data-value)!important}
-        .ql-picker.ql-size .ql-picker-item::before{content:attr(data-value)!important}
-        .theme-noir .ql-picker.ql-font .ql-picker-label:not([data-value])::before{content:'Snell Roundhand'!important}
+        .ql-picker.ql-font .ql-picker-label:not([data-value])::before,.ql-picker.ql-font .ql-picker-item:not([data-value])::before{content:'Default font'!important}
+        .ql-picker.ql-font .ql-picker-label[data-value="times"]::before,.ql-picker.ql-font .ql-picker-item[data-value="times"]::before{content:'Times'!important;font-family:'Times New Roman',Times,serif}
+        .ql-picker.ql-font .ql-picker-label[data-value="bookman"]::before,.ql-picker.ql-font .ql-picker-item[data-value="bookman"]::before{content:'Bookman'!important;font-family:'Bookman Old Style','Libre Baskerville',serif}
+        .ql-picker.ql-font .ql-picker-label[data-value="apple-chancery"]::before,.ql-picker.ql-font .ql-picker-item[data-value="apple-chancery"]::before{content:'Apple Chancery'!important;font-family:'Apple Chancery','Dancing Script',cursive}
+        .ql-picker.ql-font .ql-picker-label[data-value="big-caslon"]::before,.ql-picker.ql-font .ql-picker-item[data-value="big-caslon"]::before{content:'Big Caslon'!important;font-family:'Big Caslon','Libre Caslon Display',serif}
+        .ql-picker.ql-font .ql-picker-label[data-value="bradley-hand"]::before,.ql-picker.ql-font .ql-picker-item[data-value="bradley-hand"]::before{content:'Bradley Hand'!important;font-family:'Bradley Hand','Caveat',cursive}
+        .ql-picker.ql-font .ql-picker-label[data-value="chalkduster"]::before,.ql-picker.ql-font .ql-picker-item[data-value="chalkduster"]::before{content:'Chalkduster'!important;font-family:'Chalkduster','Rock Salt',cursive}
+        .ql-picker.ql-font .ql-picker-label[data-value="copperplate"]::before,.ql-picker.ql-font .ql-picker-item[data-value="copperplate"]::before{content:'Copperplate'!important;font-family:'Copperplate','Cinzel',serif}
+        .ql-picker.ql-font .ql-picker-label[data-value="impact"]::before,.ql-picker.ql-font .ql-picker-item[data-value="impact"]::before{content:'Impact'!important;font-family:'Impact','Anton',sans-serif}
+        .ql-picker.ql-font .ql-picker-label[data-value="market-felt"]::before,.ql-picker.ql-font .ql-picker-item[data-value="market-felt"]::before{content:'Market Felt'!important;font-family:'Market Felt','Patrick Hand',cursive}
+        .ql-picker.ql-font .ql-picker-label[data-value="luminari"]::before,.ql-picker.ql-font .ql-picker-item[data-value="luminari"]::before{content:'Luminari'!important;font-family:'Luminari','Uncial Antiqua',fantasy}
+        .ql-picker.ql-font .ql-picker-label[data-value="noteworthy"]::before,.ql-picker.ql-font .ql-picker-item[data-value="noteworthy"]::before{content:'Noteworthy'!important;font-family:'Noteworthy','Kalam',cursive}
+        .ql-picker.ql-font .ql-picker-label[data-value="palatino"]::before,.ql-picker.ql-font .ql-picker-item[data-value="palatino"]::before{content:'Palatino'!important;font-family:'Palatino','Palatino Linotype','EB Garamond',serif}
+        .ql-picker.ql-font .ql-picker-label[data-value="rockhand"]::before,.ql-picker.ql-font .ql-picker-item[data-value="rockhand"]::before{content:'Rockwell'!important;font-family:'Rockwell','Arvo',serif}
+        .ql-picker.ql-font .ql-picker-label[data-value="snell-roundhand"]::before,.ql-picker.ql-font .ql-picker-item[data-value="snell-roundhand"]::before{content:'Snell Roundhand'!important;font-family:'Snell Roundhand','Great Vibes',cursive}
+        .ql-picker.ql-font .ql-picker-label[data-value="papyrus"]::before,.ql-picker.ql-font .ql-picker-item[data-value="papyrus"]::before{content:'Papyrus'!important;font-family:'Papyrus','IM Fell English',fantasy}
+        .ql-picker.ql-size .ql-picker-label[data-value]::before,.ql-picker.ql-size .ql-picker-item[data-value]::before{content:attr(data-value)!important}
+        .ql-picker.ql-size .ql-picker-label:not([data-value])::before,.ql-picker.ql-size .ql-picker-item:not([data-value])::before{content:'Auto size'!important}
         .theme-midnight .ql-editor [style*="color"]{text-shadow:0 0 5px currentColor}
 
         .mn-toast-stack{position:fixed;top:24px;left:50%;transform:translateX(-50%);z-index:99998;display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none}
@@ -234,11 +227,10 @@
             .draft-banner{flex-direction:column;align-items:stretch;text-align:center}
             .draft-banner-actions{justify-content:center}
             .paper-container{padding:16px 10px}
-            .ql-toolbar.ql-snow{border-radius:12px!important;padding:6px 12px!important;flex-wrap:wrap;width:100%!important}
+            .ql-toolbar.ql-snow{border-radius:12px!important;padding:6px 12px!important;width:100%!important}
             .ql-toolbar.ql-snow .ql-picker.ql-font{width:150px}
             .ql-container.ql-snow{max-width:100%}
             .ql-editor{padding:24px 18px!important;font-size:16px!important;min-height:60vh}
-            .ql-picker.ql-size .ql-picker-label::before{content:'16px'!important}
         }
         @media(max-width:380px){
             .canvas-grid{grid-template-columns:1fr 1fr;gap:10px}
