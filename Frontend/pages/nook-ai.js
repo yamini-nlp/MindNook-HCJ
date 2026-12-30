@@ -25,6 +25,16 @@ for(let i=0;i<45;i++)pts.push({x:Math.random()*1600,y:Math.random()*900,vx:(Math
 function formatTime(){return new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});}
 function getInitials(name){if(!name)return'Y';return name.split(' ').map(n=>n[0]).join('').toUpperCase().slice(0,2);}
 
+function toPlainText(value){
+  return String(value)
+    .replace(/^[ \t]*[*+-][ \t]+/gm,'• ')
+    .replace(/^[ \t]*#{1,6}[ \t]+/gm,'')
+    .replace(/\*\*|__|`/g,'')
+    .replace(/(^|[^\w*])\*(?=\S)([^*\n]+?)\*(?![\w*])/g,'$1$2')
+    .replace(/\*{2,}/g,'')
+    .trim();
+}
+
 function addMessage(role,content,animate=true){
   const wrap=document.getElementById('messagesWrap');
   const empty=document.getElementById('emptyState');
@@ -35,7 +45,7 @@ function addMessage(role,content,animate=true){
   const initials=role==='ai'?'◈':getInitials(session?.user?.user_metadata?.full_name||'Y');
   const bubble=window.mnEl('div','msg-bubble');
   if(role==='ai')bubble.appendChild(window.mnEl('div','msg-tag','◦ Nook AI'));
-  String(content).split('\n').filter(p=>p.trim()).forEach(p=>bubble.appendChild(window.mnEl('p','',p)));
+  (role==='ai'?toPlainText(content):String(content)).split('\n').filter(p=>p.trim()).forEach(p=>bubble.appendChild(window.mnEl('p','',p)));
   bubble.appendChild(window.mnEl('div','msg-meta',formatTime()));
   div.append(window.mnEl('div','msg-avatar',initials),bubble);
   wrap.appendChild(div);
@@ -290,7 +300,7 @@ const layers=currentLayers?{action:currentLayers.l5.action,style:currentLayers.l
     const res=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':`Bearer ${accessToken}`},
-      body:JSON.stringify({text:msg,mode:'chat',layers,history:priorHistory,entry_id:null})
+      body:JSON.stringify({text:msg,mode:'chat',layers,history:priorHistory,entry_id:null,tz_offset:new Date().getTimezoneOffset()})
     }).catch(e=>{window.MindNookCrisisBanner?.renderSupportNote();throw e;});
     const data=await res.json().catch(()=>null);
     if(data?.safety){
@@ -305,8 +315,10 @@ const layers=currentLayers?{action:currentLayers.l5.action,style:currentLayers.l
     hideTyping();
     let reply=data.reply||data.response||data.message||data.content||data.text;
     if(!reply)throw new Error('empty_reply');
+    reply=toPlainText(reply);
     addMessage('ai',reply);
     remember('assistant',reply);
+    if(data.noEntries)return;
     if(window.MindNookExplanation){
       const lastBubble=document.querySelector('#messagesWrap .msg.ai:last-child .msg-bubble');
       if(lastBubble){
