@@ -175,6 +175,36 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
             });
         }
 
+        const lineStyles=new WeakMap();
+
+        function inlineFormats(range){
+            return Object.fromEntries(Object.entries(quill.getFormat(range)).filter(([name,value])=>name!=='align'&&!Array.isArray(value)));
+        }
+
+        function refreshToolbar(){
+            const range=quill.getSelection();
+            if(!range)return;
+            quill.getModule('toolbar').update(range);
+            quill.theme.pickers.forEach(picker=>picker.update());
+        }
+
+        function emptyLineAtCursor(){
+            const range=quill.getSelection();
+            if(!range||range.length>0)return null;
+            const[line]=quill.getLine(range.index);
+            return line&&line.length()<=1?line:null;
+        }
+
+        function rememberLineStyle(){
+            const line=emptyLineAtCursor();
+            if(line)lineStyles.set(line,inlineFormats(quill.getSelection()));
+        }
+
+        function keepStyle(styles){
+            Object.entries(styles).forEach(([name,value])=>quill.format(name,value,'user'));
+            refreshToolbar();
+        }
+
         function initCanvas(){
             const grid=document.getElementById('canvas-grid');
             const startBtn=document.getElementById('start-writing');
@@ -261,17 +291,36 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
             saveBtn.disabled=true;
 
             quill.keyboard.addBinding({key:'Enter',shiftKey:null},range=>{
-                const formats=quill.getFormat(range);
-                delete formats.align;
+                const styles=inlineFormats(range);
                 queueMicrotask(()=>{
-                    Object.entries(formats).forEach(([name,value])=>{
-                        if(!Array.isArray(value))quill.format(name,value,'user');
-                    });
+                    keepStyle(styles);
+                    rememberLineStyle();
+                    const current=quill.getSelection();
+                    if(!current||current.index<1)return;
+                    const[previous]=quill.getLine(current.index-1);
+                    if(previous&&previous.length()<=1)lineStyles.set(previous,styles);
                 });
                 return true;
             });
             const enterBindings=quill.keyboard.bindings.Enter;
             enterBindings.unshift(enterBindings.pop());
+
+            quill.on('selection-change',(range,oldRange,source)=>{
+                if(source!=='user'||!range)return;
+                queueMicrotask(()=>{
+                    const line=emptyLineAtCursor();
+                    if(line&&lineStyles.has(line))keepStyle(lineStyles.get(line));
+                });
+            });
+
+            const syncStyle=()=>setTimeout(()=>{
+                rememberLineStyle();
+                refreshToolbar();
+            },0);
+            quill.getModule('toolbar').container.addEventListener('click',syncStyle);
+            quill.root.addEventListener('keyup',event=>{
+                if(event.ctrlKey||event.metaKey)syncStyle();
+            });
 
             quill.on('text-change',()=>{
                 const text=quill.getText().trim();
