@@ -40,21 +40,31 @@ window.MindNookReflectionNudge = (function () {
     if (prefs.stress_level != null) rows.push(['Stress at check-in', `${prefs.stress_level}/10`]);
     if (rhythm) rows.push(['Writing rhythm', rhythm]);
     if (!rows.length) return;
-    const card = window.mnEl('section');
+    const card = window.mnEl('section', 'sidebar-card');
     card.id = 'mnFocusHost';
-    card.style.cssText = 'margin:18px 0;padding:18px 22px;border:1px solid var(--border);border-radius:18px;background:var(--card);font-size:0.8rem;line-height:1.9;color:var(--text2);';
+    card.appendChild(window.mnEl('div', 'sb-title', 'Your Focus'));
     rows.forEach(([label, value]) => {
-      const row = window.mnEl('div');
-      const name = window.mnEl('span', '', `${label}: `);
-      name.style.color = 'var(--gold2)';
-      row.append(name, window.mnEl('span', '', value));
+      const row = window.mnEl('div', 'sb-summary');
+      row.append(window.mnEl('b', '', `${label}: `), window.mnEl('span', '', value));
       card.appendChild(row);
     });
-    const link = window.mnEl('a', '', 'Edit in Profile & Goals');
+    const link = window.mnEl('a', 'sb-cta', 'Edit in Profile & Goals →');
     link.href = 'settings.html';
-    link.style.cssText = 'display:inline-block;margin-top:6px;color:var(--text3);';
     card.appendChild(link);
-    containerEl.before(card);
+    placeFocus(card, containerEl);
+  }
+
+  function placeFocus(card, containerEl) {
+    const anchor = document.querySelector('.sidebar .sidebar-card.accent');
+    const wide = window.matchMedia('(min-width: 1201px)');
+    const move = () => {
+      const inSidebar = wide.matches && anchor;
+      card.style.margin = inSidebar ? '' : '18px 0';
+      if (inSidebar) anchor.after(card);
+      else containerEl.before(card);
+    };
+    move();
+    wide.onchange = move;
   }
 
   async function render(supabaseClient, userId, lastEntryAt, containerEl) {
