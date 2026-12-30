@@ -26,14 +26,145 @@ let current=1;
 const total=7;
 let calibrationWizard=null;
 
-function initCalibrationWizard(){
+function initCalibrationWizard(values){
   const container=document.getElementById('calibrationWizardContainer');
   if(!container||calibrationWizard)return;
   calibrationWizard=window.MindNookCalibrationWizard.renderCalibrationWizard(container,{
-    initialCfp:0.4,
-    initialCfn:0.6
+    initialCfp:values?.cfp??0.4,
+    initialCfn:values?.cfn??0.6,
+    initialWeights:values||{}
   });
 }
+
+const DRAFT_KEY='mindnook_onboarding_draft';
+const CONSENT_KEYS=['sentiment','pragmatic','temporal','goal_inference','ai_full_history'];
+let setupReady=Promise.resolve();
+
+function waitForAuth(){
+  if(window.__authReady)return Promise.resolve();
+  return new Promise(resolve=>window.addEventListener('auth-ready',resolve,{once:true}));
+}
+
+function setSelected(el,on){
+  el.classList.toggle('selected',on);
+  el.setAttribute('aria-pressed',String(on));
+}
+
+function setSwitch(id,on){
+  const el=document.getElementById(id);
+  el.classList.toggle('on',on);
+  el.setAttribute('aria-checked',String(on));
+}
+
+function applyState(state){
+  if(Array.isArray(state.goals)){
+    document.querySelectorAll('.goal-card').forEach(el=>setSelected(el,state.goals.includes(el.querySelector('.gc-title').textContent.trim())));
+  }
+  if(Array.isArray(state.emotions)){
+    document.querySelectorAll('.chip').forEach(el=>setSelected(el,state.emotions.includes(el.textContent.trim())));
+  }
+  if(state.stress!=null){
+    document.getElementById('stressSlider').value=state.stress;
+    updateStress(state.stress);
+  }
+  if(state.country)document.getElementById('countrySelect').value=state.country;
+  [['freq',state.frequency],['time',state.time]].forEach(([group,value])=>{
+    if(!value)return;
+    document.querySelectorAll(PILL_GROUPS[group]).forEach(el=>setSelected(el,el.textContent.trim()===value));
+  });
+  if(state.features){
+    window.mnFeatureKeys.forEach(key=>setSwitch('feature-'+key,state.features[key]!==false));
+  }
+  if(state.consent){
+    CONSENT_KEYS.forEach(key=>setSwitch('consent-'+key,state.consent[key]!==false));
+  }
+}
+
+function readConsent(){
+  return Object.fromEntries(CONSENT_KEYS.map(key=>[key,document.getElementById('consent-'+key).classList.contains('on')]));
+}
+
+function readState(){
+  const pill=group=>document.querySelector(PILL_GROUPS[group]+'.selected')?.textContent.trim()||'';
+  const values=calibrationWizard?calibrationWizard.getValues():null;
+  return {
+    goals:[...document.querySelectorAll('.goal-card.selected .gc-title')].map(el=>el.textContent.trim()),
+    emotions:selectedTexts('.chip.selected'),
+    stress:parseInt(document.getElementById('stressSlider').value,10),
+    country:document.getElementById('countrySelect').value,
+    frequency:pill('freq'),
+    time:pill('time'),
+    features:readFeatureSettings(),
+    consent:readConsent(),
+    calibration:values
+  };
+}
+
+function saveDraft(){
+  if(!calibrationWizard)return;
+  try{window.mnStore.setItem(DRAFT_KEY,JSON.stringify(readState()));}catch(e){}
+}
+
+function readDraft(){
+  try{return JSON.parse(window.mnStore.getItem(DRAFT_KEY)||'null');}catch(e){return null;}
+}
+
+async function fetchSavedState(userId){
+  const[prefsResult,consentResult]=await Promise.all([
+    sb.from('user_preferences').select('*').eq('user_id',userId).maybeSingle(),
+    sb.from('user_consent_scopes').select('*').eq('user_id',userId).maybeSingle()
+  ]);
+  if(prefsResult.error)throw prefsResult.error;
+  if(consentResult.error)throw consentResult.error;
+  const prefs=prefsResult.data;
+  const state={consent:consentResult.data||undefined};
+  if(!prefs)return state;
+  const baseline=prefs.calibration_baseline||prefs;
+  return {
+    ...state,
+    goals:Array.isArray(prefs.goals)?prefs.goals:[],
+    emotions:Array.isArray(prefs.initial_emotions)?prefs.initial_emotions:[],
+    stress:prefs.stress_level,
+    country:prefs.country,
+    frequency:prefs.journaling_frequency,
+    time:prefs.preferred_time,
+    features:prefs.feature_settings||undefined,
+    calibration:{
+      cfp:baseline.cfp_weight,
+      cfn:baseline.cfn_weight,
+      w_task:baseline.w_task,
+      w_safety:baseline.w_safety,
+      lambda_privacy:baseline.lambda_privacy,
+      lambda_autonomy:baseline.lambda_autonomy
+    }
+  };
+}
+
+async function restoreSetup(){
+  let calibration=null;
+  try{
+    await waitForAuth();
+    const user=window.__user;
+    if(!user)return;
+    try{
+      const saved=await fetchSavedState(user.id);
+      applyState(saved);
+      calibration=saved.calibration;
+    }catch(e){
+      console.warn('Could not load your saved setup:',e);
+    }
+    const draft=readDraft();
+    if(draft){
+      applyState(draft);
+      calibration=draft.calibration||calibration;
+    }
+  }finally{
+    initCalibrationWizard(calibration);
+    if(current===total)renderSummary();
+  }
+}
+
+['click','input','change'].forEach(type=>document.querySelector('.card').addEventListener(type,()=>setTimeout(saveDraft,0)));
 
 function updateUI(){
   const header=document.getElementById('cardHeader');
@@ -109,6 +240,7 @@ async function enterMindNook(){
   const btnMarkup=btn.innerHTML;
   btn.disabled=true;
   btn.textContent='Saving…';
+  await setupReady;
 
   let saveStatus=document.getElementById('saveStatus');
   if(!saveStatus){
@@ -121,7 +253,7 @@ async function enterMindNook(){
   saveStatus.textContent='';
   const fail=(label,error)=>{
     console.warn(label,error);
-    saveStatus.textContent='Could not save your setup. Please check your connection and try again.';
+    saveStatus.textContent='Could not save your setup. '+(error?.message||'Please check your connection and try again.');
     btn.innerHTML=btnMarkup;
     btn.disabled=false;
   };
@@ -156,13 +288,7 @@ async function enterMindNook(){
   if(wizardValues.lambda_privacy!=null)mnStore.setItem('mindnook_lambda_privacy',String(wizardValues.lambda_privacy));
   if(wizardValues.lambda_autonomy!=null)mnStore.setItem('mindnook_lambda_autonomy',String(wizardValues.lambda_autonomy));
 
-  const consentScopes={
-    sentiment:document.getElementById('consent-sentiment').classList.contains('on'),
-    pragmatic:document.getElementById('consent-pragmatic').classList.contains('on'),
-    temporal:document.getElementById('consent-temporal').classList.contains('on'),
-    goal_inference:document.getElementById('consent-goal_inference').classList.contains('on'),
-    ai_full_history:document.getElementById('consent-ai_full_history').classList.contains('on'),
-  };
+  const consentScopes=readConsent();
   try{
     const{error}=await sb.from('user_consent_scopes').upsert({user_id:user.id,...consentScopes},{onConflict:'user_id'});
     if(error)throw error;
@@ -212,6 +338,8 @@ async function enterMindNook(){
     return;
   }
 
+  window.mnStore.removeItem(DRAFT_KEY);
+  window.mnStore.removeItem('mindnook_insights_cache');
   window.location.href='dashboard.html';
 }
 
@@ -225,7 +353,7 @@ async function requireTermsAcceptance(){
 window.addEventListener('load',()=>{
   requireTermsAcceptance();
   updateUI();
-  initCalibrationWizard();
+  setupReady=restoreSetup();
   setTimeout(()=>document.getElementById('step1').classList.add('visible'),100);
 });
 
