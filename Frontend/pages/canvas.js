@@ -64,7 +64,6 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
         let quill=null;
         let hasUnsavedProgress=false;
         let autosaveTimer=null;
-        let activeStyle={};
 
         function showToast(message,{warn=false,duration=3600}={}){
             const stack=document.getElementById('mn-toast-stack');
@@ -98,7 +97,6 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
             const draft={
                 text:text,
                 delta:quill.getContents(),
-                style:activeStyle,
                 templateId:selectedTemplate.id,
                 templateName:selectedTemplate.name,
                 savedAt:Date.now()
@@ -137,42 +135,43 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
             if(wcSentences)wcSentences.textContent=sentences.length;
         }
 
-        function formatRange(index,length,name,value,source){
-            if(name==='align')quill.formatLine(index,length,name,value,source);
-            else quill.formatText(index,length,name,value,source);
-        }
-
-        function applyStyle(name,value){
+        function applyAlign(value){
             const range=quill.getSelection(true);
-            if(range.length>0){quill.format(name,value,'user');return;}
-            if(value)activeStyle[name]=value;
-            else delete activeStyle[name];
-            formatRange(0,quill.getLength(),name,value,'user');
-            quill.setSelection(range.index,0,'silent');
-            quill.format(name,value,'user');
+            const next=value||false;
+            if(range.length>0){quill.format('align',next,'user');return;}
+            const formats=quill.getFormat(range);
+            if((formats.align||false)===next)return;
+            const[line,offset]=quill.getLine(range.index);
+            if(line.length()<=1){quill.format('align',next,'user');return;}
+            const previous=formats.align||false;
+            const atStart=offset===0;
+            const atEnd=offset===line.length()-1;
+            let target=range.index;
+            if(atEnd){
+                quill.insertText(range.index,'\n','user');
+                target=range.index+1;
+            }else if(atStart){
+                quill.insertText(range.index,'\n','user');
+                quill.formatLine(range.index+1,1,'align',previous,'user');
+            }else{
+                quill.insertText(range.index,'\n\n','user');
+                target=range.index+1;
+                quill.formatLine(range.index,1,'align',previous,'user');
+                quill.formatLine(range.index+2,1,'align',previous,'user');
+            }
+            quill.formatLine(target,1,'align',next,'user');
+            quill.setSelection(target,0,'silent');
+            Object.entries(formats).forEach(([name,format])=>{
+                if(name!=='align')quill.format(name,format,'user');
+            });
         }
 
         function clearStyle(){
             const range=quill.getSelection(true);
             if(range.length>0){quill.removeFormat(range.index,range.length,'user');return;}
-            activeStyle={};
-            quill.removeFormat(0,quill.getLength(),'user');
-            quill.setSelection(range.index,0,'api');
-        }
-
-        function styleInsertedText(delta){
-            const names=Object.keys(activeStyle);
-            if(!names.length)return;
-            let index=0;
-            delta.ops.forEach(op=>{
-                if(op.retain){index+=typeof op.retain==='number'?op.retain:1;return;}
-                if(op.insert===undefined)return;
-                const length=typeof op.insert==='string'?op.insert.length:1;
-                names.forEach(name=>{
-                    if(op.attributes&&op.attributes[name]!==undefined)return;
-                    formatRange(index,length,name,activeStyle[name],'api');
-                });
-                index+=length;
+            if(quill.getFormat(range).align)applyAlign(false);
+            Object.keys(quill.getFormat(quill.getSelection(true))).forEach(name=>{
+                if(name!=='align')quill.format(name,false,'user');
             });
         }
 
@@ -216,15 +215,14 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
                         if(templates[i].id===selectedTemplate.id){el.classList.add('active');el.setAttribute('aria-pressed','true');}
                     });
                     launchEditor();
-                    activeStyle=existingDraft.style||{};
                     quill.setContents(existingDraft.delta||[{insert:existingDraft.text}]);
+                    quill.setSelection(quill.getLength()-1,0,'silent');
                     updateWordCount();
                     hasUnsavedProgress=true;
                     showToast('Draft restored.');
                 };
                 document.getElementById('draft-discard-btn').onclick=()=>{
                     clearDraft();
-                    activeStyle={};
                     banner.style.display='none';
                     showToast('Draft discarded.');
                 };
@@ -244,19 +242,15 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
                 modules:{
                     toolbar:{
                         container:[
-                            [{'font':Object.keys(FONT_MAP)}],
-                            [{'size':SIZE_LIST}],
+                            [{'font':[false,...Object.keys(FONT_MAP)]}],
+                            [{'size':[false,...SIZE_LIST]}],
                             ['bold','italic','underline','strike'],
                             [{'color':COLOR_LIST},{'background':COLOR_LIST}],
                             [{'align':[]}],
                             ['clean']
                         ],
                         handlers:{
-                            font:value=>applyStyle('font',value),
-                            size:value=>applyStyle('size',value),
-                            color:value=>applyStyle('color',value),
-                            background:value=>applyStyle('background',value),
-                            align:value=>applyStyle('align',value),
+                            align:applyAlign,
                             clean:clearStyle
                         }
                     }
@@ -266,8 +260,20 @@ const SUPABASE_URL=window._env.SUPABASE_URL;
             const saveBtn=document.getElementById('save-btn');
             saveBtn.disabled=true;
 
-            quill.on('text-change',(delta,oldDelta,source)=>{
-                if(source==='user')styleInsertedText(delta);
+            quill.keyboard.addBinding({key:'Enter',shiftKey:null},range=>{
+                const formats=quill.getFormat(range);
+                delete formats.align;
+                queueMicrotask(()=>{
+                    Object.entries(formats).forEach(([name,value])=>{
+                        if(!Array.isArray(value))quill.format(name,value,'user');
+                    });
+                });
+                return true;
+            });
+            const enterBindings=quill.keyboard.bindings.Enter;
+            enterBindings.unshift(enterBindings.pop());
+
+            quill.on('text-change',()=>{
                 const text=quill.getText().trim();
                 saveBtn.disabled=text.length<=10;
                 updateWordCount();
