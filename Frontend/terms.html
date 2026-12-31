@@ -1,37 +1,124 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MindNook | Terms of Service</title>
 <link rel="icon" type="image/x-icon" href="./images/mindnook-logo.ico">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="design-tokens.css">
+<script src="pages/legal_theme.js"></script>
 <style>
-body{background:var(--bg);color:var(--text);font-family:sans-serif;line-height:1.8;max-width:720px;margin:0 auto;padding:48px 24px;}
-h1,h2{font-family:serif;font-weight:400;line-height:1.3;}
-h2{margin-top:32px;}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;line-height:1.75;}
 a{color:var(--gold2);}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:1040px;margin:0 auto;padding:24px;border-bottom:1px solid var(--border);}
+.logo{font-family:'Playfair Display',serif;font-weight:600;letter-spacing:4px;text-transform:uppercase;text-decoration:none;color:var(--gold);}
+.back{font-size:0.72rem;letter-spacing:2px;text-transform:uppercase;text-decoration:none;border:1px solid var(--border2);border-radius:30px;padding:8px 20px;}
+.back:hover{background:var(--gsoft);}
+.head{max-width:1040px;margin:0 auto;padding:64px 24px 40px;}
+.eyebrow{font-size:0.66rem;font-weight:500;letter-spacing:4px;text-transform:uppercase;color:var(--gold2);margin-bottom:14px;}
+h1{font-family:'Playfair Display',serif;font-weight:400;font-size:clamp(2.6rem,6vw,4rem);line-height:1.1;}
+h1 em{color:var(--gold2);}
+.date{margin-top:14px;font-size:0.85rem;color:var(--text3);}
+.layout{display:grid;grid-template-columns:220px 1fr;gap:48px;max-width:1040px;margin:0 auto;padding:0 24px 80px;}
+.toc{position:sticky;top:24px;align-self:start;display:grid;gap:4px;}
+.toc a{text-decoration:none;color:var(--text2);font-size:0.86rem;padding:7px 14px;border-left:2px solid var(--border);}
+.toc a:hover{color:var(--gold);border-left-color:var(--gold2);background:var(--gsoft);}
+.cards{display:grid;gap:16px;}
+.card{display:grid;grid-template-columns:44px 1fr;gap:18px;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:28px;scroll-margin-top:24px;}
+.card:target{border-color:var(--gold2);}
+.num{font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--gold2);}
+h2{font-family:'Playfair Display',serif;font-weight:400;font-size:1.35rem;line-height:1.3;margin-bottom:10px;}
+.card p{color:var(--text2);font-size:0.95rem;}
+@media(max-width:760px){
+  .layout{grid-template-columns:1fr;gap:28px;}
+  .toc{position:static;grid-template-columns:1fr 1fr;}
+  .head{padding-top:40px;}
+  .card{grid-template-columns:1fr;gap:6px;padding:22px;}
+}
 </style>
 </head>
 <body>
-<h1>Terms of Service</h1>
-<p>Last updated 31 December 2026</p>
-<h2>About MindNook</h2>
-<p>MindNook is a journaling and self-reflection project. By creating an account you agree to these terms.</p>
-<h2>Not medical care</h2>
-<p>MindNook is not a medical device, therapist or crisis service. Its analysis and AI replies can be wrong. If you are in danger, contact your local emergency number or a crisis line.</p>
-<h2>Your account</h2>
-<p>Keep your password secure and provide accurate sign-up details. You are responsible for activity on your account.</p>
-<h2>Your content</h2>
-<p>Your entries remain yours. You allow MindNook to store and process them only to provide the features you use.</p>
-<h2>Acceptable use</h2>
-<p>Do not misuse the service, attempt to access other accounts, or upload unlawful content.</p>
-<h2>Availability</h2>
-<p>The service is provided as is, without warranties, and may change or stop. Keep your own copy of anything important.</p>
-<h2>Ending use</h2>
-<p>You can stop using MindNook at any time and delete your stored data or your whole account from the Privacy Center.</p>
-<h2>Contact</h2>
-<p>Questions can be raised through <a href="https://github.com/yamini-nlp">github.com/yamini-nlp</a>.</p>
-<p><a href="login.html">Back to MindNook</a></p>
+<header class="bar">
+  <a class="logo" href="index.html">MindNook</a>
+  <a class="back" href="index.html">Back to MindNook</a>
+</header>
+<div class="head">
+  <div class="eyebrow">The rules, plainly stated</div>
+  <h1>Terms of <em>Service</em></h1>
+  <p class="date">Last updated 31 December 2026</p>
+</div>
+<main class="layout">
+  <nav class="toc" aria-label="Sections">
+      <a href="#about">About MindNook</a>
+      <a href="#medical">Not medical care</a>
+      <a href="#account">Your account</a>
+      <a href="#content">Your content</a>
+      <a href="#use">Acceptable use</a>
+      <a href="#availability">Availability</a>
+      <a href="#ending">Ending use</a>
+      <a href="#contact">Contact</a>
+  </nav>
+  <div class="cards">
+      <section class="card" id="about">
+        <div class="num">01</div>
+        <div>
+          <h2>About MindNook</h2>
+          <p>MindNook is a journaling and self-reflection project. By creating an account you agree to these terms.</p>
+        </div>
+      </section>
+      <section class="card" id="medical">
+        <div class="num">02</div>
+        <div>
+          <h2>Not medical care</h2>
+          <p>MindNook is not a medical device, therapist or crisis service. Its analysis and AI replies can be wrong. If you are in danger, contact your local emergency number or a crisis line.</p>
+        </div>
+      </section>
+      <section class="card" id="account">
+        <div class="num">03</div>
+        <div>
+          <h2>Your account</h2>
+          <p>Keep your password secure and provide accurate sign-up details. You are responsible for activity on your account.</p>
+        </div>
+      </section>
+      <section class="card" id="content">
+        <div class="num">04</div>
+        <div>
+          <h2>Your content</h2>
+          <p>Your entries remain yours. You allow MindNook to store and process them only to provide the features you use.</p>
+        </div>
+      </section>
+      <section class="card" id="use">
+        <div class="num">05</div>
+        <div>
+          <h2>Acceptable use</h2>
+          <p>Do not misuse the service, attempt to access other accounts, or upload unlawful content.</p>
+        </div>
+      </section>
+      <section class="card" id="availability">
+        <div class="num">06</div>
+        <div>
+          <h2>Availability</h2>
+          <p>The service is provided as is, without warranties, and may change or stop. Keep your own copy of anything important.</p>
+        </div>
+      </section>
+      <section class="card" id="ending">
+        <div class="num">07</div>
+        <div>
+          <h2>Ending use</h2>
+          <p>You can stop using MindNook at any time and delete your stored data or your whole account from the Privacy Center.</p>
+        </div>
+      </section>
+      <section class="card" id="contact">
+        <div class="num">08</div>
+        <div>
+          <h2>Contact</h2>
+          <p>Questions can be raised through <a href="https://github.com/yamini-nlp">github.com/yamini-nlp</a>.</p>
+        </div>
+      </section>
+  </div>
+</main>
 </body>
 </html>
