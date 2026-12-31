@@ -45,8 +45,6 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
 .ss-item{text-align:center;}
 .ss-val{font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:400;color:var(--gold2);}
 .ss-lbl{font-family:'DM Sans',sans-serif;font-size:0.6rem;font-weight:400;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-top:3px;}
-.ai-banner{display:flex;align-items:center;gap:12px;background:rgba(217,197,178,0.04);border:1px solid var(--border);border-radius:14px;padding:13px 20px;margin-bottom:32px;font-family:'DM Sans',sans-serif;font-size:0.78rem;font-weight:300;color:var(--text3);letter-spacing:0.3px;}
-.banner-dot{width:6px;height:6px;border-radius:50%;background:rgba(217,197,178,0.45);animation:blink 2s infinite;flex-shrink:0;}
 @keyframes blink{0%,100%{opacity:1;}50%{opacity:0.25;}}
 .stat-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:22px 20px;cursor:pointer;transition:all 0.28s ease;position:relative;overflow:hidden;opacity:0;animation:fadeUp 0.6s forwards;}
 .stat-card:nth-child(1){animation-delay:0.08s;}.stat-card:nth-child(2){animation-delay:0.16s;}.stat-card:nth-child(3){animation-delay:0.24s;}.stat-card:nth-child(4){animation-delay:0.32s;}.stat-card:nth-child(5){animation-delay:0.40s;}
@@ -99,9 +97,6 @@ canvas.mini-chart{width:100%;height:100%;}
 .filter-pill{padding:7px 18px;border-radius:50px;border:1px solid var(--border);font-family:'DM Sans',sans-serif;font-size:0.62rem;font-weight:400;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);cursor:pointer;transition:all 0.2s;background:transparent;}
 .filter-pill:hover{border-color:var(--border2);color:var(--text2);}
 .filter-pill.active{border-color:rgba(217,197,178,0.32);background:rgba(217,197,178,0.06);color:var(--gold2);}
-.search-input{margin-left:auto;background:var(--card);border:1px solid var(--border);border-radius:50px;padding:8px 18px;font-family:'DM Sans',sans-serif;font-size:0.75rem;font-weight:300;color:var(--text2);outline:none;width:200px;transition:border-color 0.2s;}
-.search-input::placeholder{color:var(--text3);}
-.search-input:focus{border-color:var(--border2);}
 .entry-card{border-radius:18px;padding:24px 26px;cursor:pointer;transition:all 0.28s;display:grid;grid-template-columns:1fr auto;gap:18px;align-items:start;background:var(--card);border:1px solid var(--border);}
 .entry-card:hover{border-color:var(--border2);transform:translateX(4px);}
 .ec-date{font-family:'DM Sans',sans-serif;font-size:0.62rem;font-weight:500;letter-spacing:2.5px;text-transform:uppercase;margin-bottom:8px;color:var(--text3);}
@@ -144,7 +139,7 @@ canvas.mini-chart{width:100%;height:100%;}
 .entry-cards{display:flex;flex-direction:column;gap:14px;}
 @media(max-width:1100px){.stats-row{grid-template-columns:repeat(6,minmax(0,1fr));}.stat-card{grid-column:span 2;}.stat-card:nth-child(n+4){grid-column:span 3;}.top-row,.content-row{grid-template-columns:minmax(0,1fr);}.content-side{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));}}
 @media(max-width:900px){.main{padding:0 22px 64px;}.hero{grid-template-columns:1fr;gap:26px;}.streak-card{display:none;}}
-@media(max-width:600px){.stats-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}.stat-card,.stat-card:nth-child(n+4){grid-column:auto;}.stat-card:nth-child(5){grid-column:1/-1;}.search-input{margin-left:0;width:100%;}}
+@media(max-width:600px){.stats-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}.stat-card,.stat-card:nth-child(n+4){grid-column:auto;}.stat-card:nth-child(5){grid-column:1/-1;}}
 .rec-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:36px;}
 .rec-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:22px;font-size:0.82rem;line-height:1.8;color:var(--text2);}
 .rec-tag{font-family:'Playfair Display',serif;font-size:1.05rem;color:var(--gold2);margin-bottom:8px;}
@@ -182,10 +177,6 @@ canvas.mini-chart{width:100%;height:100%;}
       </div>
     </div>
   </section>
-  <div class="ai-banner">
-    <div class="banner-dot"></div>
-    <span id="bannerText">Loading your personal stats…</span>
-  </div>
   <div class="stats-row">
     <div class="stat-card"><div class="sc-label">Total Entries</div><div class="sc-val" id="stat-entries">—</div><div class="sc-sub">All time</div><div class="sc-bar"><div class="sc-bar-fill" id="bar-entries"></div></div><div class="sc-trend" id="trend-entries">—</div></div>
     <div class="stat-card highlight"><div class="sc-label">Avg Word Count</div><div class="sc-val" id="stat-words">—</div><div class="sc-sub">Per entry</div><div class="sc-bar"><div class="sc-bar-fill" id="bar-words"></div></div><div class="sc-trend" id="trend-words">—</div></div>
@@ -250,7 +241,6 @@ canvas.mini-chart{width:100%;height:100%;}
       <div class="filter-pill" data-onclick="dashboard-4">Positive</div>
       <div class="filter-pill" data-onclick="dashboard-5">Neutral</div>
       <div class="filter-pill" data-onclick="dashboard-6">Negative</div>
-      <input class="search-input" type="text" id="searchInput" placeholder="Search entries…">
     </div>
     <div class="entry-cards" id="entryCards"></div>
   </div>
