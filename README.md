@@ -216,20 +216,11 @@ All functions are under `/functions/v1/`.
 - **Some tests attempt a network call.** A few edge-function tests try to reach the Groq API instead of a mock, though they pass without a connection.
 - **Accessibility is partial** and has not been audited.
 
-## 🧭 Roadmap
-
-- Evaluate sentiment, pragmatic and risk classification on a labelled test set.
-- Run the controlled comparison proposed in the preprint, with appropriate consent and ethics review.
-- Replace the type-token ratio with a length-robust measure.
-- Extend moderation to all generated text and mock every network call in tests.
-- Audit accessibility across all pages.
 
 ---
 
 <div align="center">
 
-Built by **Gabu Sai Yamini Devi** · [GitHub](https://github.com/yamini-nlp)
-
-Licensed under [CC BY 4.0](LICENSE)
+Built by **Yamini G** · [GitHub](https://github.com/yamini-nlp)
 
 </div>
