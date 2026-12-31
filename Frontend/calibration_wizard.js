@@ -16,9 +16,9 @@ window.MindNookCalibrationWizard = (function () {
   };
 
   const ACTION_META = {
-    support: { label: 'Validation', desc: 'Offer steady, empathetic support without escalating.' },
-    intervene: { label: 'Intervention', desc: 'Gently check in more directly on the pattern.' },
-    reflect: { label: 'Reflective', desc: 'Reflect back what was shared, neutrally.' },
+    support: { label: 'Support', desc: 'Offers calm, caring support without pushing further.' },
+    intervene: { label: 'Check in', desc: 'Gently asks you more directly how you are doing.' },
+    reflect: { label: 'Reflect back', desc: 'Repeats back what you shared, without judging.' },
   };
 
   function clamp(v, lo, hi) {
@@ -77,61 +77,61 @@ window.MindNookCalibrationWizard = (function () {
     const wrap = document.createElement('div');
     wrap.className = 'mn-calib-wizard';
     wrap.setAttribute('role', 'group');
-    wrap.setAttribute('aria-label', 'AI response sensitivity calibration');
+    wrap.setAttribute('aria-label', 'Check-in settings');
 
     wrap.innerHTML = `
-      <div class="mn-calib-presets" role="group" aria-label="Quick presets">
-        <button type="button" class="mn-calib-preset-btn" data-preset="minimal">Minimal</button>
-        <button type="button" class="mn-calib-preset-btn" data-preset="balanced">Balanced</button>
-        <button type="button" class="mn-calib-preset-btn" data-preset="proactive">Proactive</button>
+      <div class="mn-calib-presets" role="group" aria-label="Ready-made choices">
+        <button type="button" class="mn-calib-preset-btn" data-preset="minimal">Rarely</button>
+        <button type="button" class="mn-calib-preset-btn" data-preset="balanced">Sometimes</button>
+        <button type="button" class="mn-calib-preset-btn" data-preset="proactive">Often</button>
       </div>
       <div class="mn-calib-slider-row">
-        <label class="mn-calib-slider-label" for="mnCalibCfp">Cost of a false positive (unnecessary check-in)</label>
+        <label class="mn-calib-slider-label" for="mnCalibCfp">How much an unneeded check-in would bother you</label>
         <input type="range" id="mnCalibCfp" class="mn-calib-slider" min="0.1" max="0.9" step="0.01" value="${cfp}" aria-valuemin="0.1" aria-valuemax="0.9" aria-valuenow="${cfp}">
         <div class="mn-calib-slider-value" id="mnCalibCfpVal" aria-hidden="true">${cfp.toFixed(2)}</div>
       </div>
       <div class="mn-calib-slider-row">
-        <label class="mn-calib-slider-label" for="mnCalibCfn">Cost of a false negative (missed check-in)</label>
+        <label class="mn-calib-slider-label" for="mnCalibCfn">How much a missed check-in would matter to you</label>
         <input type="range" id="mnCalibCfn" class="mn-calib-slider" min="0.1" max="0.9" step="0.01" value="${cfn}" aria-valuemin="0.1" aria-valuemax="0.9" aria-valuenow="${cfn}">
         <div class="mn-calib-slider-value" id="mnCalibCfnVal" aria-hidden="true">${cfn.toFixed(2)}</div>
       </div>
       <div class="mn-calib-tau-block">
-        <div class="mn-calib-tau-label">Resulting threshold (&tau;*)</div>
-        <div class="mn-calib-tau-value" id="mnCalibTauVal">0.00</div>
-        <div class="mn-calib-tau-bar" role="img" aria-label="Threshold position on a 0 to 1 scale">
+        <div class="mn-calib-tau-label">How sure MindNook must be before checking in</div>
+        <div class="mn-calib-tau-value" id="mnCalibTauVal">0%</div>
+        <div class="mn-calib-tau-bar" role="img" aria-label="Level of certainty needed, from 0 to 100 percent">
           <div class="mn-calib-tau-bar-fill" id="mnCalibTauFill"></div>
           <div class="mn-calib-tau-bar-marker" id="mnCalibTauMarker"></div>
         </div>
       </div>
       ${showWeightSliders ? `
       <details class="mn-calib-advanced">
-        <summary>Advanced: utility weights</summary>
+        <summary>Advanced: what matters most in a reply</summary>
         <div class="mn-calib-slider-row">
-          <label class="mn-calib-slider-label" for="mnCalibWTask">Task appropriateness weight</label>
+          <label class="mn-calib-slider-label" for="mnCalibWTask">Fitting what you wrote</label>
           <input type="range" id="mnCalibWTask" class="mn-calib-slider" min="0" max="1" step="0.01" value="${weights.w_task}">
           <div class="mn-calib-slider-value" id="mnCalibWTaskVal" aria-hidden="true">${weights.w_task.toFixed(2)}</div>
         </div>
         <div class="mn-calib-slider-row">
-          <label class="mn-calib-slider-label" for="mnCalibWSafety">Safety weight</label>
+          <label class="mn-calib-slider-label" for="mnCalibWSafety">Keeping you safe</label>
           <input type="range" id="mnCalibWSafety" class="mn-calib-slider" min="0" max="1" step="0.01" value="${weights.w_safety}">
           <div class="mn-calib-slider-value" id="mnCalibWSafetyVal" aria-hidden="true">${weights.w_safety.toFixed(2)}</div>
         </div>
         <div class="mn-calib-slider-row">
-          <label class="mn-calib-slider-label" for="mnCalibLambdaPrivacy">Privacy cost weight</label>
+          <label class="mn-calib-slider-label" for="mnCalibLambdaPrivacy">Protecting your privacy</label>
           <input type="range" id="mnCalibLambdaPrivacy" class="mn-calib-slider" min="0" max="1" step="0.01" value="${weights.lambda_privacy}">
           <div class="mn-calib-slider-value" id="mnCalibLambdaPrivacyVal" aria-hidden="true">${weights.lambda_privacy.toFixed(2)}</div>
         </div>
         <div class="mn-calib-slider-row">
-          <label class="mn-calib-slider-label" for="mnCalibLambdaAutonomy">Autonomy cost weight</label>
+          <label class="mn-calib-slider-label" for="mnCalibLambdaAutonomy">Not pushing you</label>
           <input type="range" id="mnCalibLambdaAutonomy" class="mn-calib-slider" min="0" max="1" step="0.01" value="${weights.lambda_autonomy}">
           <div class="mn-calib-slider-value" id="mnCalibLambdaAutonomyVal" aria-hidden="true">${weights.lambda_autonomy.toFixed(2)}</div>
         </div>
       </details>` : ''}
       <div class="mn-calib-example">
-        <div class="mn-calib-example-label">Worked example — a message with a difficult tone, a stable recent pattern, and a well-aligned goal</div>
+        <div class="mn-calib-example-label">Example: you write something upsetting, your recent mood has been steady and the entry relates to your goal</div>
         <div class="mn-calib-example-cards" id="mnCalibExampleCards" aria-live="polite"></div>
       </div>
-      ${showSaveButton ? '<button type="button" class="mn-calib-save-btn" id="mnCalibSaveBtn">Save calibration</button><div class="mn-calib-save-status" id="mnCalibSaveStatus" role="status" aria-live="polite"></div>' : ''}
+      ${showSaveButton ? '<button type="button" class="mn-calib-save-btn" id="mnCalibSaveBtn">Save check-in settings</button><div class="mn-calib-save-status" id="mnCalibSaveStatus" role="status" aria-live="polite"></div>' : ''}
     `;
     containerEl.appendChild(wrap);
 
@@ -181,15 +181,15 @@ window.MindNookCalibrationWizard = (function () {
         const card = document.createElement('div');
         card.className = 'mn-calib-example-card' + (isBest ? ' mn-calib-example-best' : '');
         card.innerHTML = `
-          <div class="mn-calib-example-card-title">${meta.label}${isBest ? '<span class="mn-calib-example-badge">Selected</span>' : ''}</div>
+          <div class="mn-calib-example-card-title">${meta.label}${isBest ? '<span class="mn-calib-example-badge">MindNook picks this</span>' : ''}</div>
           <div class="mn-calib-example-card-desc">${meta.desc}</div>
-          <div class="mn-calib-example-card-utility">E[U] = ${a.utility.toFixed(3)}</div>`;
+          <div class="mn-calib-example-card-utility">Match score: ${a.utility.toFixed(3)}</div>`;
         exampleCards.appendChild(card);
       });
       if (window.MindNookA11y) {
         const bestMeta = ACTION_META[(result.actions.find(a => a.utility === maxUtility) || {}).action];
         if (bestMeta) {
-          window.MindNookA11y.announce(`At these settings, the selected response is ${bestMeta.label}.`, 'polite');
+          window.MindNookA11y.announce(`At these settings, MindNook would choose ${bestMeta.label}.`, 'polite');
         }
       }
     }
@@ -198,7 +198,7 @@ window.MindNookCalibrationWizard = (function () {
 
     function updateTauDisplay() {
       const tau = computeTau(cfp, cfn);
-      tauVal.textContent = tau.toFixed(2);
+      tauVal.textContent = Math.round(tau * 100) + '%';
       tauFill.style.width = (tau * 100) + '%';
       tauMarker.style.left = (tau * 100) + '%';
       cfpSlider.setAttribute('aria-valuenow', cfp.toFixed(2));
@@ -283,7 +283,7 @@ window.MindNookCalibrationWizard = (function () {
         saveStatus.textContent = 'Saving…';
         try {
           await options.onSave(currentValues());
-          saveStatus.textContent = 'Calibration saved.';
+          saveStatus.textContent = 'Settings saved.';
         } catch (e) {
           saveStatus.textContent = 'Could not save — please try again.';
         } finally {
