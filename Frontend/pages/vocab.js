@@ -6,8 +6,6 @@ document.addEventListener('mindnook:themechange',function(){
 if(lastTone)drawDonut(lastTone.pos,lastTone.neg,lastTone.neu);
 });
 
-
-
 const {tokenise}=window.MindNookSentiment;
 
 function countUnique(text){return new Set(tokenise(text)).size;}
@@ -76,7 +74,8 @@ async function loadSection(section,jtext,mistakeCount){
 }
 
 const SECTIONS={
-    grammar:{mode:'grammar',key:'mistakes',loadingId:'grammar-loading',targetId:'mistake-list',display:'flex',render(el,mistakes){
+    grammar:{mode:'grammar',key:'mistakes',loadingId:'grammar-loading',targetId:'mistake-list',display:'grid',render(el,mistakes){
+        document.getElementById('g-mistakes').innerText=mistakes.length;
         if(!mistakes.length){el.appendChild(window.mnEl('span','no-mistakes','✓ No significant mistakes found'));return;}
         mistakes.forEach(m=>{
             const div=window.mnEl('div','mistake-item');
@@ -84,7 +83,7 @@ const SECTIONS={
             el.appendChild(div);
         });
     }},
-    vocabulary:{mode:'vocabulary',key:'pairs',loadingId:'vocab-loading',targetId:'vocab-rows',display:'block',render(el,pairs){
+    vocabulary:{mode:'vocabulary',key:'pairs',loadingId:'vocab-loading',targetId:'vocab-rows',display:'grid',render(el,pairs){
         if(!pairs.length){el.appendChild(window.mnEl('span','chip','No common words detected'));return;}
         pairs.forEach(p=>{
             const div=window.mnEl('div','vocab-row');
