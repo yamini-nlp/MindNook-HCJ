@@ -9,9 +9,9 @@ A full-stack journaling platform implementing a five-layer NLP framework for rea
 **Preprint:** https://doi.org/10.36227/techrxiv.177274130.07417144/v1
 
 ![Stack](https://img.shields.io/badge/Stack-HTML%20%7C%20JS%20%7C%20Deno%20%7C%20Supabase-blue?style=flat-square)
-![LLM](https://img.shields.io/badge/LLM-LLaMA%203.3%2070B%20%7C%20Groq-orange?style=flat-square)
+![LLM](https://img.shields.io/badge/LLM-gpt--oss--120b%20%7C%20Groq-orange?style=flat-square)
 ![DB](https://img.shields.io/badge/Database-Supabase%20PostgreSQL-green?style=flat-square)
-![Tests](https://img.shields.io/badge/Tests-35%20passing%20(Vitest)-brightgreen?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-100%20passing%20(Vitest)-brightgreen?style=flat-square)
 ![License](https://img.shields.io/badge/License-CC%20BY%204.0-lightgrey?style=flat-square)
 
 ---
@@ -28,7 +28,7 @@ MindNook is the prototype system described in the accompanying TechRxiv (IEEE) p
 
 > Gabu Sai Yamini Devi. *A System-Level Framework for Sentiment-Aware Reflective Writing Systems.* TechRxiv (IEEE Preprint), February 2026. DOI: [10.36227/techrxiv.177274130.07417144/v1](https://doi.org/10.36227/techrxiv.177274130.07417144/v1)
 
-The application computes all five framework layers on every journal entry, persists each layer's output to PostgreSQL, and uses those outputs to dynamically construct the system prompt for the in-app AI companion, Nook AI — so the framework isn't just measured, it actively shapes what the user sees. A safety and consent layer sits around that core: acute-risk screening, LLM output moderation with regeneration, per-layer opt-outs, and full data export/delete.
+The application computes the framework layers on each journal entry (skipping any scope the user has switched off), persists each layer's output to PostgreSQL, and uses those outputs to dynamically construct the system prompt for the in-app AI companion, Nook AI — so the framework isn't just measured, it actively shapes what the user sees. A safety and consent layer sits around that core: acute-risk screening, LLM output moderation with regeneration, per-layer opt-outs, and full data export/delete.
 
 ---
 
@@ -111,7 +111,7 @@ User Entry (Quill Rich Text Editor)
         ▼
   [Edge Function: pragmatic-analysis — Deno / Supabase]
   ├── Validates the caller's Supabase JWT via supabase.auth.getUser() before any inference
-  ├── Enriches L2 (pragmatic) and L4 (goal alignment) via Groq (llama-3.3-70b-versatile, temp 0.2)
+  ├── Enriches L2 (pragmatic) and L4 (goal alignment) via Groq (openai/gpt-oss-120b by default, temp 0.2)
   └── Recomputes L5 (utility action) server-side from the enriched values
         │
         ▼
@@ -126,7 +126,7 @@ User Entry (Quill Rich Text Editor)
   └── Row-Level Security on every user-scoped table
 ```
 
-> **Graceful degradation:** if any LLM or model-serving call fails or is still pending, every framework layer falls back to a client-computed local value, so the UI never blocks on a network round-trip.
+> **Graceful degradation:** if entry analysis or enrichment fails, the client keeps its locally computed values; Nook AI chat and story generation show a retry or unavailable message instead.
 
 ---
 
@@ -163,10 +163,10 @@ Beyond the initial choice, `preference-learning` reads the user's own feedback h
 
 | Property | Value |
 |---|---|
-| Model | `llama-3.3-70b-versatile` via Groq |
+| Model | `openai/gpt-oss-120b` via Groq (override with `GROQ_MODEL`) |
 | Deployment | Supabase Edge Functions (Deno runtime) |
-| Temperature | `0` for moderation, `0.2` for L2/L4 enrichment (`pragmatic-analysis`), `0.3` for insight generation, `0.7` for Nook AI chat |
-| Auth on inference calls | `pragmatic-analysis`, `preference-learning`, `research-metrics`, `privacy-export`, `privacy-delete`, and `user-history` all reject requests without a valid Supabase JWT (`supabase.auth.getUser()`) before proceeding. `analyze-journal` validates a JWT when one is supplied, but does not require it — a request with no bearer token (or the public anon key) still reaches the LLM without an authenticated user attached |
+| Temperature | `0` for moderation and crisis classification, `0.2` for L2/L4 enrichment, `0.3` for entry analysis and writing checks, `0.7` for Nook AI chat, stories and insights |
+| Auth on inference calls | `analyze-journal`, `pragmatic-analysis`, `preference-learning`, `research-metrics`, `privacy-export`, `privacy-delete`, `delete-account`, and `user-history` reject requests without a valid user session (`supabase.auth.getUser()`) |
 
 ---
 
@@ -175,14 +175,24 @@ Beyond the initial choice, `preference-learning` reads the user's own feedback h
 A Vitest suite covers the pieces of the framework where a subtle regression would be easy to miss and hard to notice by eye, using mocked Groq responses so it runs deterministically with no live API calls:
 
 ```
-✓ tests/integration/pragmatic_analysis.test.js  (5 tests)
-✓ tests/unit/goal_alignment.test.js             (10 tests)
-✓ tests/unit/hyperbole_guard.test.js            (6 tests)
-✓ tests/unit/utility_decomposition.test.js      (7 tests)
-✓ tests/unit/temporal_pattern.test.js           (7 tests)
+✓ tests/edge/crisis_and_consent.test.js               (6 tests)
+✓ tests/edge/functions.test.js                        (21 tests)
+✓ tests/edge/safety_and_reminders.test.js             (4 tests)
+✓ tests/integration/pragmatic_analysis.test.js        (7 tests)
+✓ tests/unit/crisis_data.test.js                      (12 tests)
+✓ tests/unit/crisis_screen.test.js                    (4 tests)
+✓ tests/unit/fixes.test.js                            (7 tests)
+✓ tests/unit/goal_alignment.test.js                   (8 tests)
+✓ tests/unit/hyperbole_guard.test.js                  (6 tests)
+✓ tests/unit/negation.test.js                         (2 tests)
+✓ tests/unit/parity.test.js                           (4 tests)
+✓ tests/unit/shared_modules.test.js                   (3 tests)
+✓ tests/unit/streak.test.js                           (2 tests)
+✓ tests/unit/temporal_pattern.test.js                 (7 tests)
+✓ tests/unit/utility_decomposition.test.js            (7 tests)
 
-Test Files  5 passed (5)
-     Tests  35 passed (35)
+Test Files  15 passed (15)
+     Tests  100 passed (100)
 ```
 
 Fixtures live in `Frontend/tests/fixtures/groq_responses/`; `tests/support/load_frontend.js` loads the plain-`window`-global frontend modules into Node via `require()`, and `tests/support/setup.js` shims `localStorage` and resets it between tests.
@@ -212,8 +222,8 @@ npm test
 ## 🔒 Security
 
 - Row-Level Security is enabled on every user-scoped table, with per-user policies and cascading foreign keys to `auth.users(id)`.
-- Most edge functions that perform inference or touch user data validate the caller's Supabase JWT before doing anything else and reject the request otherwise; `analyze-journal` is the one exception — it accepts and validates a JWT when present but will still serve a request without one (see LLM Configuration above).
-- Data deletion requires a server-side confirmation step (a typed confirmation phrase or fresh re-authentication), not just a client-side button click.
+- Every user-facing edge function validates the caller's Supabase session before touching data or running inference; `send-reminders` requires a cron secret and `unsubscribe` requires a signed token.
+- Data deletion requires a server-side confirmation step (a typed confirmation phrase), not just a client-side button click.
 - The Supabase anon key is a public, RLS-scoped key by design and safe to ship client-side. The Groq key lives only in edge function environments (`supabase secrets set GROQ_API_KEY=...`). `Frontend/env.js` (holding the Supabase URL/anon key) is generated at build time by `generate-env.js` from environment variables and is excluded via `.gitignore`, along with `node_modules/` and `package-lock.json`.
 
 ---
@@ -253,11 +263,11 @@ npm test
 | Layer | Technology |
 |---|---|
 | Frontend | HTML, CSS, JavaScript, Quill.js |
-| AI Inference | LLaMA 3.3 70B via Groq API |
+| AI Inference | gpt-oss-120b via Groq API |
 | Backend / API | Deno Edge Functions on Supabase (`analyze-journal`, `pragmatic-analysis`, `preference-learning`, `research-metrics`, `privacy-export`, `privacy-delete`, `user-history`) |
 | Database | Supabase PostgreSQL with RLS on every user-scoped table |
 | Client NLP | Custom lexicons (sentiment, hyperbole, crisis-phrase) + negation detection + `personal_baseline.js` (5-layer framework) |
-| Testing | Vitest (35 unit + integration tests, mocked Groq fixtures) |
+| Testing | Vitest (100 unit, integration and edge-function tests) |
 | Visualisation | Chart.js (mood timeline, tone chart, action distribution) |
 | Auth | Supabase Auth (email) with row-level security |
 
@@ -368,12 +378,23 @@ MindNook-HCJ/
 │   ├── a11y_utils.js                 # Shared focus-trap / aria-live helpers
 │   ├── tests/
 │   │   ├── unit/
-│   │   │   ├── goal_alignment.test.js         (10 tests)
-│   │   │   ├── hyperbole_guard.test.js        (6 tests)
-│   │   │   ├── temporal_pattern.test.js       (7 tests)
-│   │   │   └── utility_decomposition.test.js  (7 tests)
+│   │   │   ├── crisis_data.test.js                 (12 tests)
+│   │   │   ├── crisis_screen.test.js               (4 tests)
+│   │   │   ├── fixes.test.js                       (7 tests)
+│   │   │   ├── goal_alignment.test.js              (8 tests)
+│   │   │   ├── hyperbole_guard.test.js             (6 tests)
+│   │   │   ├── negation.test.js                    (2 tests)
+│   │   │   ├── parity.test.js                      (4 tests)
+│   │   │   ├── shared_modules.test.js              (3 tests)
+│   │   │   ├── streak.test.js                      (2 tests)
+│   │   │   ├── temporal_pattern.test.js            (7 tests)
+│   │   │   └── utility_decomposition.test.js       (7 tests)
+│   │   ├── edge/
+│   │   │   ├── crisis_and_consent.test.js          (6 tests)
+│   │   │   ├── functions.test.js                   (21 tests)
+│   │   │   └── safety_and_reminders.test.js        (4 tests)
 │   │   ├── integration/
-│   │   │   └── pragmatic_analysis.test.js     (5 tests)
+│   │   │   └── pragmatic_analysis.test.js          (7 tests)
 │   │   ├── support/
 │   │   │   ├── load_frontend.js      # require()s the window-global frontend modules into Node
 │   │   │   └── setup.js              # localStorage shim + per-test reset
