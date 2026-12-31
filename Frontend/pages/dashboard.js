@@ -5,7 +5,6 @@ document.querySelectorAll('[data-onclick="dashboard-4"]').forEach(el => el.addEv
 document.querySelectorAll('[data-onclick="dashboard-5"]').forEach(el => el.addEventListener('click', function () { setFilter(this,'neutral'); }));
 document.querySelectorAll('[data-onclick="dashboard-6"]').forEach(el => el.addEventListener('click', function () { setFilter(this,'negative'); }));
 
-const SUPABASE_URL=window._env.SUPABASE_URL;
 const sb=window.__sb;
 let allEntries=[];
 function themeVar(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim();}
@@ -14,7 +13,6 @@ document.addEventListener('mindnook:themechange',function(){
   const activeTab=document.querySelector('.ttab.active');
   const{data,labels}=(activeTab&&activeTab.dataset.onclick==='dashboard-2')?buildMonthData(allEntries):buildWeekData(allEntries);
   drawChart(data,labels);
-  drawBaselineComparisonChart(allEntries,window.MindNookBaseline?window.MindNookBaseline.computeSentimentBaseline(allEntries):null);
 });
 
 const bgCanvas=document.getElementById('bgCanvas');
@@ -121,51 +119,6 @@ function drawChart(data,labels){
     if(p.y!=null){cx.fillStyle=p===lastPoint?themeVar('--gold'):themeVar('--text3');cx.beginPath();cx.arc(p.x,p.y,3,0,Math.PI*2);cx.fill();}
     if(labels&&labels[i]){cx.fillStyle=themeVar('--chart-tick2');cx.font='400 9px DM Sans';cx.textAlign='center';cx.fillText(labels[i],p.x,h-2);}
   });
-}
-
-function drawBaselineComparisonChart(entries,sentimentBaseline){
-  const cvs=document.getElementById('baselineComparisonChart');if(!cvs)return;
-  cvs.width=cvs.offsetWidth||400;cvs.height=cvs.offsetHeight||170;
-  const cx=cvs.getContext('2d');const w=cvs.width,h=cvs.height,pad=22;
-  cx.clearRect(0,0,w,h);
-  entries=(entries||[]).filter(e=>window.MindNookBaseline.hasMood(e));
-  if(entries.length<3){cx.fillStyle=themeVar('--chart-tick');cx.font='300 11px DM Sans';cx.textAlign='center';cx.fillText('Personal baseline needs at least 3 entries — showing population reference only',w/2,h/2);return;}
-  const constants=window.MindNookBaselineConstants;
-  const pop=(constants&&constants.POPULATION_BASELINE)||{mean:50,stdDev:15};
-  const scores=entries.slice(0,20).reverse().map(e=>window.MindNookBaseline.computeNumericSentimentScore(e));
-  const min=0,max=100;
-  const yScale=v=>{const clamped=Math.max(min,Math.min(max,v));return h-pad-(clamped-min)/(max-min)*(h-pad*2);};
-  const xStep=(w-pad*2)/Math.max(1,scores.length-1);
-  const muUser=sentimentBaseline?sentimentBaseline.muUser:null;
-  const sdUser=sentimentBaseline?sentimentBaseline.stdDev:null;
-  if(muUser!=null&&sdUser!=null){
-    const top=yScale(muUser+sdUser),bot=yScale(muUser-sdUser);
-    cx.fillStyle='rgba(91,196,168,0.08)';cx.fillRect(pad,top,w-pad*2,bot-top);
-  }
-  const popTop=yScale(pop.mean+pop.stdDev),popBot=yScale(pop.mean-pop.stdDev);
-  cx.fillStyle='rgba(196,122,138,0.06)';cx.fillRect(pad,popTop,w-pad*2,popBot-popTop);
-  cx.strokeStyle='rgba(196,122,138,0.5)';cx.lineWidth=1;cx.setLineDash([4,3]);
-  cx.beginPath();cx.moveTo(pad,yScale(pop.mean));cx.lineTo(w-pad,yScale(pop.mean));cx.stroke();
-  if(muUser!=null){
-    cx.strokeStyle='rgba(91,196,168,0.6)';
-    cx.beginPath();cx.moveTo(pad,yScale(muUser));cx.lineTo(w-pad,yScale(muUser));cx.stroke();
-  }
-  cx.setLineDash([]);
-  const ps=scores.map((v,i)=>({x:pad+i*xStep,y:yScale(v)}));
-  cx.beginPath();cx.moveTo(ps[0].x,ps[0].y);
-  for(let i=1;i<ps.length;i++)cx.lineTo(ps[i].x,ps[i].y);
-  cx.strokeStyle=themeVar('--text2');cx.lineWidth=1.5;cx.stroke();
-  ps.forEach((p,i)=>{cx.fillStyle=i===ps.length-1?themeVar('--text'):themeVar('--text3');cx.beginPath();cx.arc(p.x,p.y,2.6,0,Math.PI*2);cx.fill();});
-  cx.fillStyle='rgba(196,122,138,0.7)';cx.font='400 9px DM Sans';cx.textAlign='left';cx.fillText(`μ_pop ${pop.mean}`,pad+2,yScale(pop.mean)-4);
-  if(muUser!=null){cx.fillStyle='rgba(91,196,168,0.8)';cx.fillText(`μ_user ${muUser}`,pad+2,yScale(muUser)-4);}
-}
-
-function injectBaselineComparisonStrip(currentScore,sentimentBaseline,personalDelta,populationDelta){
-  const el=document.getElementById('baselineComparisonStrip');if(!el)return;
-  const fmt=(n,z)=>{const color=z>1?'var(--teal)':z<-1?'var(--rose)':'var(--text3)';const sign=n>0?'+':'';return`<span style="color:${color}">${sign}${n} (z=${z>0?'+':''}${z})</span>`;};
-  const personalHtml=personalDelta?`<div><div style="font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:6px">Δ personal</div><div style="font-size:0.85rem">${fmt(personalDelta.delta,personalDelta.zScore)} vs your average ${sentimentBaseline.muUser}</div></div>`:`<div><div style="font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:6px">Δ personal</div><div style="font-size:0.85rem;color:var(--text3)">Needs 3+ entries</div></div>`;
-  const populationHtml=`<div><div style="font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:6px">Δ population</div><div style="font-size:0.85rem">${fmt(populationDelta.delta,populationDelta.zScore)} vs illustrative reference ${populationDelta.populationMean}</div></div>`;
-  el.innerHTML=`<div style="display:flex;gap:32px;flex-wrap:wrap;margin-bottom:12px">${populationHtml}${personalHtml}</div><div style="font-size:0.72rem;color:var(--text3);line-height:1.7">These can diverge because your personal baseline reflects your own typical range, while the population reference is a fixed illustrative midpoint — a reserved person's mildly positive entry and an exuberant person's entry can land at the same raw score yet mean very different things relative to each of them.</div>`;
 }
 
 function buildWeekData(entries){
@@ -289,63 +242,6 @@ function switchTab(el,tab){
   document.querySelectorAll('.ttab').forEach(t=>t.classList.remove('active'));el.classList.add('active');
   const{data,labels}=tab==='week'?buildWeekData(allEntries):buildMonthData(allEntries);
   drawChart(data,labels);
-}
-
-function renderInsights(d){
-    const icons=['◎','◈','⊕','◐'];
-    if(d.insights&&d.insights.length){
-      document.getElementById('insightList').replaceChildren(...d.insights.map((ins,i)=>{
-        const item=window.mnEl('div','insight-item');
-        const copy=window.mnEl('div');
-        copy.append(window.mnEl('div','ii-label',ins.label),window.mnEl('div','ii-text',ins.text),window.mnEl('div','ii-delta',ins.delta));
-        item.append(window.mnEl('div','ii-icon',icons[i%4]),copy);
-        return item;
-      }));
-      document.getElementById('growth-tag').textContent='AI Generated';
-    }
-    if(d.aiCards&&d.aiCards.length){
-      document.getElementById('aiCards').replaceChildren(...d.aiCards.map(c=>{
-        const card=window.mnEl('div','ai-card');
-        const tag=window.mnEl('div','ac-tag');
-        tag.append(window.mnEl('div','ac-dot'),document.createTextNode(String(c.tag||'')));
-        card.append(tag,window.mnEl('div','ac-text',c.text),window.mnEl('div','ac-footer',c.footer));
-        return card;
-      }));
-    }
-}
-
-async function fetchAIInsights(entries,totalCount){
-  if(!entries.length)return;
-  const consent=await window.mnGetConsent();
-  if(!consent.ai_full_history){
-    document.getElementById('growth-tag').textContent='Disabled';
-    document.getElementById('insightList').innerHTML='<div class="insight-item"><div class="ii-icon">◎</div><div><div class="ii-label">Notice</div><div class="ii-text">AI insights are off because full history access is disabled.</div></div></div>';
-    document.getElementById('aiCards').innerHTML='';
-    return;
-  }
-  const latestEdit=entries.reduce((latest,e)=>(e.metadata?.edited_at||'')>latest?e.metadata.edited_at:latest,'');
-  const cacheKey=`${totalCount}:${entries[0].id}:${latestEdit}`;
-  let cached=null;
-  try{cached=JSON.parse(mnStore.getItem('mindnook_insights_cache')||'null');}catch(e){}
-  if(cached&&cached.key===cacheKey){renderInsights(cached.data);return;}
-  try{
-    const token=await window.mnAccessToken();
-    if(!token)throw new Error('no_session');
-    const res=await fetch(`${SUPABASE_URL}/functions/v1/analyze-journal`,{
-      method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},
-      body:JSON.stringify({mode:'insights'})
-    });
-    if(!res.ok)throw new Error('insights_failed');
-    const d=await res.json();
-    if(d.insights?.length&&d.aiCards?.length)mnStore.setItem('mindnook_insights_cache',JSON.stringify({key:cacheKey,data:d}));
-    renderInsights(d);
-  }catch(e){
-    console.warn('AI insights failed',e);
-    document.getElementById('growth-tag').textContent='Unavailable';
-    document.getElementById('insightList').innerHTML='<div class="insight-item"><div class="ii-icon">◎</div><div><div class="ii-label">Notice</div><div class="ii-text">AI insights temporarily unavailable.</div></div></div>';
-    document.getElementById('aiCards').innerHTML='<div class="ai-card" style="grid-column:1/-1;padding:24px;text-align:center;"><div class="sc-loading">AI unavailable</div></div>';
-  }
 }
 
 function renderWeeklyMood(week){
@@ -484,24 +380,9 @@ async function initDashboard(){
       }catch(e){}
     }
   }
-  drawBaselineComparisonChart(allEntries,window.MindNookBaseline?window.MindNookBaseline.computeSentimentBaseline(allEntries):null);
-  const latestRated=window.MindNookBaseline?allEntries.find(e=>window.MindNookBaseline.hasMood(e)):null;
-  if(latestRated){
-    const latestScore=window.MindNookBaseline.computeNumericSentimentScore(latestRated);
-    const sentimentBaseline=window.MindNookBaseline.computeSentimentBaseline(allEntries.filter(e=>window.MindNookBaseline.hasMood(e)));
-    const personalDelta=sentimentBaseline?window.MindNookBaseline.computePersonalBaselineDelta(latestScore,sentimentBaseline):null;
-    const populationDelta=window.MindNookBaseline.computePopulationDelta(latestScore);
-    injectBaselineComparisonStrip(latestScore,sentimentBaseline,personalDelta,populationDelta);
-  }
   const features=await window.mnGetFeatures();
   if(!features.weekly_summary)window.mnMarkFeatureOff(document.getElementById('weeklySummary').parentElement,'Weekly emotional summaries');
   if(!features.mood_tracking)window.mnMarkFeatureOff(document.getElementById('moodChart').closest('.panel'),'Longitudinal mood tracking');
-  if(features.recommendations){
-    fetchAIInsights(allEntries,trueTotal);
-  }else{
-    window.mnMarkFeatureOff(document.getElementById('insightList').closest('.panel'),'Nook AI recommendations');
-    window.mnMarkFeatureOff(document.getElementById('aiCards'),'Nook AI recommendations');
-  }
 }
 if(window.__authReady){initDashboard();}
 window.addEventListener('auth-ready',initDashboard);
