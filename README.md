@@ -4,7 +4,7 @@
 
 A journaling web app that analyses each entry, compares it with the writer's own history, and offers a reflective AI companion with user-controlled privacy settings.
 
-[Live demo](https://mindnook-hcj.vercel.app/) · [Source](https://github.com/yamini-nlp/MindNook-HCJ) · [Architecture](#architecture) · [Evaluation](#evaluation) · [Limitations](#limitations)
+[Live demo](https://mindnook-hcj.vercel.app/) · [Screenshots](#screenshots) · [Source](https://github.com/yamini-nlp/MindNook-HCJ) · [Architecture](#architecture) · [Evaluation](#evaluation) · [Limitations](#limitations)
 
 ![JavaScript](https://img.shields.io/badge/frontend-HTML%20%2F%20JavaScript-informational?style=flat-square)
 ![Backend](https://img.shields.io/badge/backend-Supabase%20Edge%20Functions-informational?style=flat-square)
@@ -15,6 +15,27 @@ A journaling web app that analyses each entry, compares it with the writer's own
 </div>
 
 ---
+
+<a id="screenshots"></a>
+
+## 📸 Screenshots
+
+All screenshots use made-up entries.
+
+| Journal | Sentiment analysis |
+|---|---|
+| ![Journal editor with a sample entry](docs/screenshots/journal.png) | ![Mood result and tone breakdown for an entry](docs/screenshots/sentiment.png) |
+| Writing an entry | Mood, word counts and a generated story |
+
+| Insights | Nook AI |
+|---|---|
+| ![Mood timeline and growth metrics](docs/screenshots/insights.png) | ![Chat with the reflective companion](docs/screenshots/nook-ai.png) |
+| Mood and writing trends | A reflective chat about recent entries |
+
+| Vocabulary analysis | Privacy Center |
+|---|---|
+| ![Grammar and word-choice suggestions](docs/screenshots/vocabulary.png) | ![Consent switches and data controls](docs/screenshots/privacy.png) |
+| Writing suggestions | Consent settings |
 
 ## 🌱 Motivation
 
@@ -215,7 +236,6 @@ All functions are under `/functions/v1/`.
 - **Lexical diversity depends on length.** The type-token ratio tends to fall as entries get longer.
 - **Some tests attempt a network call.** A few edge-function tests try to reach the Groq API instead of a mock, though they pass without a connection.
 - **Accessibility is partial** and has not been audited.
-
 
 ---
 
