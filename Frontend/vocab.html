@@ -16,15 +16,14 @@
         body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;overflow-x:hidden;line-height:1.6;}
         body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.028'/%3E%3C/svg%3E");}
         .bg-mesh{position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 60% 50% at 80% -10%,rgba(91,196,168,0.08) 0%,transparent 60%),radial-gradient(ellipse 40% 40% at -10% 80%,rgba(122,173,143,0.07) 0%,transparent 60%),radial-gradient(ellipse 50% 40% at 50% 110%,rgba(196,150,58,0.05) 0%,transparent 60%);}
-        .page-header{text-align:center;padding:56px 52px 40px;position:relative;z-index:2;}
+        .page-header{text-align:center;padding:48px 40px 32px;position:relative;z-index:2;}
         .page-header h1{font-family:'Playfair Display',serif;font-size:clamp(2.4rem,4.5vw,3.6rem);font-weight:400;line-height:1.1;}
         .page-header h1 em{font-style:italic;color:var(--gold2);font-weight:400;}
         .page-title-rule{width:40px;height:2px;background:var(--gold2);border-radius:2px;margin:14px auto 0;}
-        .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;padding:0 52px 60px;max-width:1120px;margin:0 auto;position:relative;z-index:2;}
-        .card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:26px 28px;transition:all 0.28s;}
+        .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;padding:0 40px 40px;max-width:1200px;margin:0 auto;position:relative;z-index:2;}
+        .card{min-width:0;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:26px 28px;transition:border-color 0.28s;}
         .card:hover{border-color:var(--border2);}
-        .card.span2{grid-column:span 2;}
-        .card.full{grid-column:1 / -1;}
+        .c4{grid-column:span 4;}.c5{grid-column:span 5;}.c7{grid-column:span 7;}.c8{grid-column:span 8;}.c12{grid-column:1 / -1;}
         .ctag{font-size:0.63rem;letter-spacing:2.5px;text-transform:uppercase;color:var(--teal);font-weight:600;margin-bottom:8px;}
         .card h3{font-family:'Playfair Display',serif;font-size:1.12rem;font-weight:400;margin-bottom:14px;color:var(--text);}
         .card p{font-size:0.84rem;line-height:1.75;color:var(--text2);}
@@ -45,19 +44,24 @@
         .replace-table{width:100%;border-collapse:collapse;margin-top:8px;}
         .replace-table th{font-size:0.65rem;letter-spacing:2px;text-transform:uppercase;color:var(--text3);font-weight:500;text-align:left;padding:8px 0;border-bottom:1px solid var(--border);}
         .replace-table td{padding:10px 0;font-size:0.85rem;border-bottom:1px solid var(--border);color:var(--text2);vertical-align:middle;}
-        .replace-table td:first-child{color:var(--rose);width:36%;}
+        .replace-table td:first-child{color:var(--rose);width:42%;padding-right:12px;}
+        .replace-table td.arrow{width:30px;color:var(--text3);margin:0;}
         .replace-table td:last-child{color:var(--teal);}
         .arrow{color:var(--text3);margin:0 8px;}
-        .mistake-list{margin-top:10px;display:flex;flex-direction:column;gap:7px;}
-        .mistake-item{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:0.83rem;padding:9px 12px;background:rgba(196,118,138,0.06);border:1px solid rgba(196,118,138,0.18);border-radius:10px;}
+        .mistake-head,.mistake-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 110px;column-gap:28px;}
+        .mistake-head{padding:8px 0;border-bottom:1px solid var(--border);font-size:0.65rem;letter-spacing:2px;text-transform:uppercase;color:var(--text3);}
+        .mistake-list{grid-template-columns:minmax(0,1fr);}
+        .mistake-item{align-items:start;padding:12px 0;border-bottom:1px solid var(--border);font-size:0.86rem;line-height:1.65;overflow-wrap:anywhere;}
         .mistake-item .wrong{color:var(--rose);}
-        .mistake-item .arr{color:var(--text3);}
+        .mistake-item .arr{display:none;}
         .mistake-item .right{color:var(--teal);}
-        .mistake-item .mtype{color:var(--text3);font-size:0.72rem;font-style:italic;margin-left:auto;}
+        .mistake-item .mtype{color:var(--text3);font-size:0.74rem;font-style:italic;}
+        .grammar .metric-row{max-width:340px;margin-bottom:18px;}
+        .grammar:has(.no-mistakes) .mistake-head,.grammar:has(#grammar-loading:not([style*="none"])) .mistake-head{display:none;}
         .no-mistakes{font-size:0.86rem;color:var(--teal);}
         .vocab-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.84rem;}
         .vocab-row:last-child{border-bottom:none;}
-        .vocab-row .used{color:var(--rose);min-width:110px;}
+        .vocab-row .used{color:var(--rose);min-width:88px;}
         .vocab-row .varr{color:var(--text3);}
         .vocab-row .better{color:var(--teal);}
         .inline-loading{display:flex;align-items:center;gap:8px;color:var(--text2);font-size:0.81rem;}
@@ -71,35 +75,24 @@
         .fade-in{animation:fadeUp 0.6s ease forwards;opacity:0;}
         @keyframes fadeUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
         .d1{animation-delay:.05s;}.d2{animation-delay:.15s;}.d3{animation-delay:.25s;}.d4{animation-delay:.35s;}.d5{animation-delay:.45s;}
-        @media(max-width:800px){
-            .page-header{padding:36px 20px 24px;}
-            .page-header h1{font-size:clamp(2rem,7vw,3.6rem);}
-            .grid{grid-template-columns:1fr;padding:0 20px 40px;}
-            .card.span2,.card.full{grid-column:1;}
-            .metric-row{flex-wrap:wrap;}
-            .metric-box{min-width:80px;}
-            .lex-score{font-size:2.2rem;}
-            .replace-table th,.replace-table td{font-size:0.78rem;padding:8px 0;}
-            .action{padding:12px 20px 48px;}
-            .big-btn{padding:12px 28px;font-size:0.85rem;}
-        }
-            .btn-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-width:720px;margin:0 auto;}
+        .btn-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-width:720px;margin:0 auto;}
         .btn-row>.big-btn{justify-content:center;text-align:center;padding:12px 16px;}
         .btn-row>.big-btn.ghost{background:transparent;border:1px solid var(--border2);color:var(--text2);}
         .btn-row>.big-btn.ghost:hover{background:var(--gsoft);color:var(--text);}
-        @media(max-width:800px){.action{padding-left:12px;padding-right:12px;}.btn-row{gap:8px;}.btn-row>.big-btn{padding:10px 6px;font-size:0.72rem;line-height:1.35;}}
-        .card{min-width:0;}
-        .card:not(.full) .metric-row+p{margin-top:0;}
-        #mistake-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch;}
-        #mistake-list>:not(.mistake-item){grid-column:1/-1;}
-        .mistake-item{flex-direction:column;align-items:flex-start;gap:6px;padding:12px 14px;line-height:1.6;overflow-wrap:anywhere;}
-        .mistake-item .arr{display:none;}
-        .mistake-item .mtype{margin:auto 0 0;}
-        .card.full .metric-row{max-width:360px;}
-        #vocab-rows{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;}
-        #vocab-rows>:not(.vocab-row){grid-column:1/-1;}
-        .vocab-row:last-child{border-bottom:1px solid var(--border);}
-        @media(max-width:800px){#mistake-list,#vocab-rows{grid-template-columns:minmax(0,1fr);}}
+        @media(max-width:1000px){.c4,.c5,.c7,.c8{grid-column:1 / -1;}}
+        @media(max-width:800px){
+            .page-header{padding:36px 16px 24px;}
+            .page-header h1{font-size:clamp(2rem,7vw,3.6rem);}
+            .grid{padding:0 16px 32px;gap:14px;}
+            .card{padding:22px 18px;}
+            .mistake-head{display:none;}
+            .mistake-item{grid-template-columns:minmax(0,1fr);row-gap:6px;}
+            .lex-score{font-size:2.2rem;}
+            .replace-table th,.replace-table td{font-size:0.78rem;}
+            .action{padding:12px 12px 48px;}
+            .btn-row{gap:8px;}
+            .btn-row>.big-btn{padding:10px 6px;font-size:0.72rem;line-height:1.35;}
+        }
     </style>
     <link rel="stylesheet" href="sidebar_nav.css">
     </head>
@@ -112,7 +105,7 @@
     <div class="page-title-rule"></div>
 </div>
 <div class="grid">
-    <div class="card fade-in d1">
+    <div class="card c4 fade-in d1">
         <div class="ctag">Word Count</div>
         <h3>How much you wrote</h3>
         <div class="metric-row">
@@ -120,7 +113,7 @@
             <div class="metric-box"><div class="num" id="m-unique">—</div><div class="lbl">Unique</div></div>
         </div>
     </div>
-    <div class="card fade-in d1">
+    <div class="card c4 fade-in d1">
         <div class="ctag">Sentence Structure</div>
         <h3>Complexity &amp; flow</h3>
         <div class="metric-row" style="margin-bottom:12px;">
@@ -129,7 +122,7 @@
         </div>
         <p id="sentence-feedback">—</p>
     </div>
-    <div class="card fade-in d1">
+    <div class="card c4 fade-in d1">
         <div class="ctag">Lexical Diversity</div>
         <h3>Vocabulary variety score</h3>
         <div class="lex-score" id="lex-score">—</div>
@@ -137,7 +130,7 @@
         <div class="lex-bar-track"><div class="lex-bar-fill" id="lex-bar" style="width:0%"></div></div>
         <div class="lex-feedback" id="lex-feedback">Higher score = more varied vocabulary.</div>
     </div>
-    <div class="card fade-in d2">
+    <div class="card c5 fade-in d2">
         <div class="ctag">Emotional Tone Score</div>
         <h3>Positive · Negative · Neutral</h3>
         <div style="display:flex;align-items:center;gap:32px;margin-top:10px;flex-wrap:wrap;">
@@ -151,12 +144,12 @@
             </div>
         </div>
     </div>
-    <div class="card span2 fade-in d2">
+    <div class="card c7 fade-in d2">
         <div class="ctag">Repeated Word Detection</div>
         <h3>Words used too often</h3>
         <div class="chip-list" id="repeated-chips"></div>
     </div>
-    <div class="card full fade-in d3">
+    <div class="card c12 grammar fade-in d3">
         <div class="ctag">Grammar &amp; Spelling</div>
         <h3>Accuracy at a glance</h3>
         <div class="metric-row" style="margin-bottom:12px;">
@@ -164,15 +157,16 @@
             <div class="metric-box"><div class="num" id="g-readability">—</div><div class="lbl">Readability</div></div>
         </div>
         <div id="grammar-loading" class="inline-loading"><div class="dots"><span></span><span></span><span></span></div><span>Finding mistakes…</span></div>
+        <div class="mistake-head"><span>You wrote</span><span>Suggested</span><span>Type</span></div>
         <div class="mistake-list" id="mistake-list" style="display:none;"></div>
     </div>
-    <div class="card full fade-in d3">
+    <div class="card c4 fade-in d3">
         <div class="ctag">Vocabulary Enrichment</div>
         <h3>Suggested upgrades</h3>
         <div id="vocab-loading" class="inline-loading"><div class="dots"><span></span><span></span><span></span></div><span>Finding words from your entry…</span></div>
         <div id="vocab-rows" style="display:none;"></div>
     </div>
-    <div class="card full fade-in d4">
+    <div class="card c8 fade-in d4">
         <div class="ctag">Expression Enrichment</div>
         <h3>Stronger ways to say it</h3>
         <div id="expr-loading" class="inline-loading"><div class="dots"><span></span><span></span><span></span></div><span>Finding better expressions from your entry…</span></div>
