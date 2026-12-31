@@ -1,6 +1,6 @@
 const sb=window.__sb;
 const EMOTIONS=['Calm','Hopeful','Anxious','Overwhelmed','Burned Out','Motivated','Disconnected','Neutral'];
-const FEATURE_LABELS={reminders:'Journaling reminders',weekly_summary:'Weekly emotional summaries',mood_tracking:'Longitudinal mood tracking',vocab_growth:'Vocabulary and writing growth',recommendations:'Reflect AI recommendations'};
+const FEATURE_LABELS={reminders:'Journaling reminders',weekly_summary:'Weekly emotional summaries',mood_tracking:'Longitudinal mood tracking',vocab_growth:'Vocabulary and writing growth',recommendations:'Nook AI recommendations'};
 const SOURCES={onboarding:'From setup',user:'Added by you',inferred:'Inferred by AI'};
 let userId=null;
 let goals=[];
