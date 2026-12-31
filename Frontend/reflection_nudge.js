@@ -55,16 +55,9 @@ window.MindNookReflectionNudge = (function () {
   }
 
   function placeFocus(card, containerEl) {
-    const anchor = document.querySelector('.sidebar .sidebar-card.accent');
-    const wide = window.matchMedia('(min-width: 1201px)');
-    const move = () => {
-      const inSidebar = wide.matches && anchor;
-      card.style.margin = inSidebar ? '' : '18px 0';
-      if (inSidebar) anchor.after(card);
-      else containerEl.before(card);
-    };
-    move();
-    wide.onchange = move;
+    const column = document.querySelector('.content-side');
+    if (column) column.appendChild(card);
+    else containerEl.before(card);
   }
 
   async function render(supabaseClient, userId, lastEntryAt, containerEl) {
