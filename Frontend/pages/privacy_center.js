@@ -245,27 +245,27 @@ function buildDataPdf(data,session){
       ['Initial stress level',prefs.stress_level!=null?`${prefs.stress_level} / 10`:'\u2014'],
       ['Initial emotions',Array.isArray(prefs.initial_emotions)?prefs.initial_emotions.join(', '):'\u2014'],
       ['Country',pdfPad(prefs.country)],
-      ['Intervention preference',pdfTitleCase(prefs.intervention_preference)],
-      ['Calibration weights',`task ${prefs.w_task??'\u2014'} \u00b7 safety ${prefs.w_safety??'\u2014'} \u00b7 privacy \u03bb ${prefs.lambda_privacy??'\u2014'} \u00b7 autonomy \u03bb ${prefs.lambda_autonomy??'\u2014'}`],
+      ['Check-in preference',pdfTitleCase(prefs.intervention_preference)],
+      ['Reply priorities',`fitting your writing ${prefs.w_task??'\u2014'} \u00b7 safety ${prefs.w_safety??'\u2014'} \u00b7 privacy ${prefs.lambda_privacy??'\u2014'} \u00b7 not pushing you ${prefs.lambda_autonomy??'\u2014'}`],
     ],
   });
   y=doc.lastAutoTable.finalY+30;
 
   const scopes=(data.consent_scopes&&data.consent_scopes[0])||{};
-  y=sectionTitle('Privacy & Consent Scopes',y);
+  y=sectionTitle('Your Privacy Choices',y);
   window.MindNookPdf.table(doc,{
     startY:y,
     margin:{left:margin,right:margin},
     theme:'grid',
     headStyles:{fillColor:inkDark,textColor:[236,230,220],fontSize:9},
     bodyStyles:{fontSize:9,textColor:[50,55,53]},
-    head:[['Scope','Status']],
+    head:[['Feature','Status']],
     body:[
-      ['Sentiment analysis',scopes.sentiment?'On':'Off'],
-      ['Pragmatic analysis',scopes.pragmatic?'On':'Off'],
-      ['Temporal trend tracking',scopes.temporal?'On':'Off'],
-      ['Goal inference',scopes.goal_inference?'On':'Off'],
-      ['Nook AI full history access',scopes.ai_full_history?'On':'Off'],
+      ['Mood detection',scopes.sentiment?'On':'Off'],
+      ['Purpose of your writing',scopes.pragmatic?'On':'Off'],
+      ['Mood changes over time',scopes.temporal?'On':'Off'],
+      ['Progress towards your goals',scopes.goal_inference?'On':'Off'],
+      ['Let Nook AI read past entries',scopes.ai_full_history?'On':'Off'],
     ],
   });
   y=doc.lastAutoTable.finalY+30;
@@ -302,7 +302,7 @@ function buildDataPdf(data,session){
       headStyles:{fillColor:inkDark,textColor:[236,230,220],fontSize:8},
       bodyStyles:{textColor:[50,55,53]},
       columnStyles:{0:{cellWidth:62},1:{cellWidth:171},2:{cellWidth:50},3:{cellWidth:32},4:{cellWidth:34},5:{cellWidth:68},6:{cellWidth:52},7:{cellWidth:42}},
-      head:[['Date','Entry','Sentiment','Score','Words','Goal Alignment','AI Response','Utility']],
+      head:[['Date','Entry','Sentiment','Score','Words','Goal Alignment','AI Response','Match Score']],
       body:entries.map(e=>{
         const l4=e.layer4_goal||{};
         const l5=e.layer5_action||{};
