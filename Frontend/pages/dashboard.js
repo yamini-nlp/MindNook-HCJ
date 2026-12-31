@@ -151,10 +151,10 @@ function renderMoodBars(entries){
   },500);
 }
 
-function renderEntries(entries,limit=6){
+function renderEntries(entries){
   const el=document.getElementById('entryCards');
   if(!entries.length){el.innerHTML='<div class="entry-card" style="padding:32px;text-align:center;"><div class="sc-loading">No entries match.</div></div>';return;}
-  el.replaceChildren(...entries.slice(0,limit).map(e=>{
+  el.replaceChildren(...entries.slice(0,6).map(e=>{
     const date=new Date(e.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'});
     const rawContent=plainText(e.content);
     const preview=rawContent.slice(0,200)+(rawContent.length>200?'…':'');
@@ -171,44 +171,14 @@ function renderEntries(entries,limit=6){
 }
 
 let activeFilter='all';
-let searchPool=null;
-let viewRequest=0;
-
 function plainText(html){
   const spaced=String(html||'').replace(/<\/(p|div|li|h[1-6])>|<br\s*\/?>/gi,' $&');
   return new DOMParser().parseFromString(spaced,'text/html').body.textContent||'';
 }
 
-async function fetchSearchPool(){
-  const user=window.mnRequireUser();
-  if(!user)return allEntries;
-  const rows=[];
-  for(;;){
-    const{data,error}=await sb.from('journal_entries').select('id,content,sentiment,created_at,word_count,sentence_count,mistake_count').eq('user_id',user.id).order('created_at',{ascending:false}).range(rows.length,rows.length+999);
-    if(error)throw error;
-    if(!data||!data.length)return rows;
-    rows.push(...data);
-  }
-}
-
-async function loadSearchPool(){
-  if(!searchPool)searchPool=fetchSearchPool();
-  try{
-    return await searchPool;
-  }catch(e){
-    console.warn('Could not load all entries for search:',e);
-    searchPool=null;
-    return allEntries;
-  }
-}
-
-async function updateEntryView(){
-  const request=++viewRequest;
-  const q=document.getElementById('searchInput').value.trim().toLowerCase();
-  const pool=q?await loadSearchPool():allEntries;
-  if(request!==viewRequest)return;
-  const filtered=pool.filter(e=>(activeFilter==='all'||(e.sentiment||'').toLowerCase().includes(activeFilter))&&(!q||plainText(e.content).toLowerCase().includes(q)));
-  renderEntries(filtered,q?30:6);
+function updateEntryView(){
+  const filtered=allEntries.filter(e=>activeFilter==='all'||(e.sentiment||'').toLowerCase().includes(activeFilter));
+  renderEntries(filtered);
 }
 
 function setFilter(el,filter){
@@ -216,8 +186,6 @@ function setFilter(el,filter){
   activeFilter=filter;
   updateEntryView();
 }
-
-document.getElementById('searchInput').addEventListener('input',updateEntryView);
 
 function switchTab(el,tab){
   document.querySelectorAll('.ttab').forEach(t=>t.classList.remove('active'));el.classList.add('active');
@@ -322,7 +290,7 @@ async function initDashboard(){
   syncTimezone(user.id).catch(e=>console.warn('Could not save your time zone:',e));
 
   const{data:entries,error}=await sb.from('journal_entries').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(50);
-  if(error){console.error(error);document.getElementById('bannerText').textContent='Could not load your entries. Please refresh and try again.';return;}
+  if(error){console.error(error);document.getElementById('heroSub').textContent='Could not load your entries. Please refresh and try again.';return;}
   allEntries=entries||[];
   window.MindNookReflectionNudge.render(sb,user.id,allEntries[0]?.created_at,document.getElementById('mnNudgeHost')).catch(()=>{});
   let trueTotal=allEntries.length,entryDates=allEntries;
@@ -338,7 +306,6 @@ async function initDashboard(){
     document.getElementById('streakVal').textContent='0';
     document.getElementById('totalEntries').textContent='0';
     document.getElementById('consistency').textContent='0%';
-    document.getElementById('bannerText').textContent='No entries yet — start writing to see your personal stats.';
     document.getElementById('weeklySummary').innerHTML='No entries yet this week.';
     ['entries','words','mood','streak','mistakes'].forEach(k=>{document.getElementById('stat-'+k).textContent='—';document.getElementById('trend-'+k).textContent='Write to see stats';});
     drawChart([],[]);return;
@@ -386,7 +353,6 @@ async function initDashboard(){
   renderEntries(allEntries);
   document.getElementById('weeklySummary').innerHTML=`You wrote <b>${thisWeek.length} entries</b> this week averaging <b>${weekWordAvg} words</b>. Streak: <b>${streak} days</b>. Most active day: <b>${bestDay}</b>.`;
   if((await window.mnGetConsent()).sentiment)renderWeeklyMood(thisWeek);
-  document.getElementById('bannerText').textContent=`${trueTotal} entries · streak ${streak} days · consistency ${consistency}% · updated ${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`;
 
   if(window.MindNookBaseline&&allEntries.length>=3){
     const sentimentBaseline=window.MindNookBaseline.computeSentimentBaseline(allEntries);
