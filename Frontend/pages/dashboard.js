@@ -499,8 +499,8 @@ async function initDashboard(){
   if(features.recommendations){
     fetchAIInsights(allEntries,trueTotal);
   }else{
-    window.mnMarkFeatureOff(document.getElementById('insightList').closest('.panel'),'Reflect AI recommendations');
-    window.mnMarkFeatureOff(document.getElementById('aiCards'),'Reflect AI recommendations');
+    window.mnMarkFeatureOff(document.getElementById('insightList').closest('.panel'),'Nook AI recommendations');
+    window.mnMarkFeatureOff(document.getElementById('aiCards'),'Nook AI recommendations');
   }
 }
 if(window.__authReady){initDashboard();}
