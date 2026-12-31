@@ -20,7 +20,7 @@
         .page-header h1{font-family:'Playfair Display',serif;font-size:clamp(2.4rem,4.5vw,3.6rem);font-weight:400;line-height:1.1;}
         .page-header h1 em{font-style:italic;color:var(--gold2);font-weight:400;}
         .page-title-rule{width:40px;height:2px;background:var(--gold2);border-radius:2px;margin:14px auto 0;}
-        .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;padding:0 52px 60px;max-width:1060px;margin:0 auto;position:relative;z-index:2;}
+        .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;padding:0 52px 60px;max-width:1120px;margin:0 auto;position:relative;z-index:2;}
         .card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:26px 28px;transition:all 0.28s;}
         .card:hover{border-color:var(--border2);}
         .card.span2{grid-column:span 2;}
@@ -88,6 +88,18 @@
         .btn-row>.big-btn.ghost{background:transparent;border:1px solid var(--border2);color:var(--text2);}
         .btn-row>.big-btn.ghost:hover{background:var(--gsoft);color:var(--text);}
         @media(max-width:800px){.action{padding-left:12px;padding-right:12px;}.btn-row{gap:8px;}.btn-row>.big-btn{padding:10px 6px;font-size:0.72rem;line-height:1.35;}}
+        .card{min-width:0;}
+        .card:not(.full) .metric-row+p{margin-top:0;}
+        #mistake-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch;}
+        #mistake-list>:not(.mistake-item){grid-column:1/-1;}
+        .mistake-item{flex-direction:column;align-items:flex-start;gap:6px;padding:12px 14px;line-height:1.6;overflow-wrap:anywhere;}
+        .mistake-item .arr{display:none;}
+        .mistake-item .mtype{margin:auto 0 0;}
+        .card.full .metric-row{max-width:360px;}
+        #vocab-rows{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;}
+        #vocab-rows>:not(.vocab-row){grid-column:1/-1;}
+        .vocab-row:last-child{border-bottom:1px solid var(--border);}
+        @media(max-width:800px){#mistake-list,#vocab-rows{grid-template-columns:minmax(0,1fr);}}
     </style>
     <link rel="stylesheet" href="sidebar_nav.css">
     </head>
@@ -125,7 +137,7 @@
         <div class="lex-bar-track"><div class="lex-bar-fill" id="lex-bar" style="width:0%"></div></div>
         <div class="lex-feedback" id="lex-feedback">Higher score = more varied vocabulary.</div>
     </div>
-    <div class="card span2 fade-in d2">
+    <div class="card fade-in d2">
         <div class="ctag">Emotional Tone Score</div>
         <h3>Positive · Negative · Neutral</h3>
         <div style="display:flex;align-items:center;gap:32px;margin-top:10px;flex-wrap:wrap;">
@@ -139,7 +151,12 @@
             </div>
         </div>
     </div>
-    <div class="card fade-in d2">
+    <div class="card span2 fade-in d2">
+        <div class="ctag">Repeated Word Detection</div>
+        <h3>Words used too often</h3>
+        <div class="chip-list" id="repeated-chips"></div>
+    </div>
+    <div class="card full fade-in d3">
         <div class="ctag">Grammar &amp; Spelling</div>
         <h3>Accuracy at a glance</h3>
         <div class="metric-row" style="margin-bottom:12px;">
@@ -149,12 +166,7 @@
         <div id="grammar-loading" class="inline-loading"><div class="dots"><span></span><span></span><span></span></div><span>Finding mistakes…</span></div>
         <div class="mistake-list" id="mistake-list" style="display:none;"></div>
     </div>
-    <div class="card fade-in d3">
-        <div class="ctag">Repeated Word Detection</div>
-        <h3>Words used too often</h3>
-        <div class="chip-list" id="repeated-chips"></div>
-    </div>
-    <div class="card span2 fade-in d3">
+    <div class="card full fade-in d3">
         <div class="ctag">Vocabulary Enrichment</div>
         <h3>Suggested upgrades</h3>
         <div id="vocab-loading" class="inline-loading"><div class="dots"><span></span><span></span><span></span></div><span>Finding words from your entry…</span></div>
