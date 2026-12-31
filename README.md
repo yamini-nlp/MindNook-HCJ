@@ -220,7 +220,7 @@ All functions are under `/functions/v1/`.
 ---
 
 <div align="center">
-
-Built by **Yamini G** · [GitHub](https://github.com/yamini-nlp)
-
+ 
+Built by [Yamini G](https://github.com/yamini-nlp)
+ 
 </div>
