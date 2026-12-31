@@ -6,11 +6,10 @@
   var NAV_ITEMS=[
     {href:'dashboard.html',label:'Dashboard',icon:'home'},
     {href:'canvas.html',label:'Journal',icon:'feather'},
-    {href:'sentiment.html',label:'Sentiment',icon:'pulse'},
+    {href:'sentiment.html',label:'Sentiment Analysis',icon:'pulse'},
+    {href:'vocab.html',label:'Vocab Analysis',icon:'bars'},
+    {href:'analysis.html',label:'Insights',icon:'activity'},
     {href:'history.html',label:'History',icon:'clock'},
-    {href:'vocab.html',label:'Vocabulary Insights',icon:'bars'},
-    {href:'analysis.html',label:'Analysis',icon:'activity'},
-    {href:'research_insights.html',label:'Research',icon:'flask'},
     {href:'nook-ai.html',label:'Nook AI',icon:'spark'},
     {href:'settings.html',label:'Profile & Goals',icon:'sliders'},
     {href:'privacy_center.html',label:'Privacy',icon:'shield'}
@@ -24,7 +23,6 @@
     clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2.2"/>',
     bars:'<path d="M4 20V11"/><path d="M12 20V4"/><path d="M20 20v-6"/>',
     activity:'<path d="M3 12h4l2.2-7.5L13 18l2-6h6"/>',
-    flask:'<path d="M9.5 2.5h5"/><path d="M10.2 2.5v6.8L4.7 19a1.6 1.6 0 0 0 1.4 2.5h11.8a1.6 1.6 0 0 0 1.4-2.5l-5.5-9.7V2.5"/>',
     spark:'<path d="M12 2.5v3.6"/><path d="M12 17.9v3.6"/><path d="M4.5 5 7 7.4"/><path d="M17 16.6l2.5 2.4"/><path d="M2.5 12h3.6"/><path d="M17.9 12h3.6"/><path d="M4.5 19l2.5-2.4"/><path d="M17 7.4 19.5 5"/>',
     shield:'<path d="M12 2.8 19 5.7v5.3c0 5-3.2 8.6-7 9.7-3.8-1.1-7-4.7-7-9.7V5.7Z"/>',
     signout:'<path d="M9 21H5.5A1.5 1.5 0 0 1 4 19.5v-15A1.5 1.5 0 0 1 5.5 3H9"/><path d="M15.5 16.5 20 12l-4.5-4.5"/><path d="M20 12H9"/>',
