@@ -68,40 +68,40 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
 <body>
 <script src="sidebar_nav.js"></script>
 <div class="page">
-  <div class="page-eyebrow">Privacy, Consent &amp; Data</div>
+  <div class="page-eyebrow">Privacy and your data</div>
   <h1>Your data, <em>your rules.</em></h1>
-  <p class="page-sub">Control exactly what MindNook is allowed to infer from your entries, export a complete copy of your data at any time, or permanently remove your journal content while keeping your account.</p>
+  <p class="page-sub">Choose what MindNook can learn from your journal entries, download a copy of your information at any time, or delete your journal while keeping your account.</p>
 
   <div class="pcard">
-    <h2>Inference scopes</h2>
-    <p class="pcard-sub">Turning a scope off fully stops that computation going forward — Nook AI and your dashboard will no longer generate or reference it. This does not retroactively delete anything already stored; use data deletion below for that.</p>
+    <h2>What MindNook can analyse</h2>
+    <p class="pcard-sub">When you turn something off, MindNook stops doing it from now on, and Nook AI and your dashboard stop creating or using it. Anything already saved stays saved. To remove it, use “Delete my data” below.</p>
     <div class="toggle-list" id="scopeList">
       <div class="toggle-row">
-        <div><div class="toggle-label" id="label-sentiment">Sentiment analysis</div><div class="toggle-desc">Positive / negative / neutral tone detection on your entries.</div></div>
+        <div><div class="toggle-label" id="label-sentiment">Mood detection</div><div class="toggle-desc">Works out whether an entry sounds positive, negative or neutral.</div></div>
         <div class="toggle-switch on" id="scope-sentiment" role="switch" aria-checked="true" aria-labelledby="label-sentiment" tabindex="0">
           <div class="toggle-knob"></div>
         </div>
       </div>
       <div class="toggle-row">
-        <div><div class="toggle-label" id="label-pragmatic">Pragmatic analysis</div><div class="toggle-desc">Detecting whether you're asking, asserting, expressing, or seeking help.</div></div>
+        <div><div class="toggle-label" id="label-pragmatic">Purpose of your writing</div><div class="toggle-desc">Notices whether you are asking a question, stating something, sharing feelings or asking for help.</div></div>
         <div class="toggle-switch on" id="scope-pragmatic" role="switch" aria-checked="true" aria-labelledby="label-pragmatic" tabindex="0">
           <div class="toggle-knob"></div>
         </div>
       </div>
       <div class="toggle-row">
-        <div><div class="toggle-label" id="label-temporal">Temporal trend tracking</div><div class="toggle-desc">Longitudinal mood trend analysis across your entry history.</div></div>
+        <div><div class="toggle-label" id="label-temporal">Mood changes over time</div><div class="toggle-desc">Looks across your past entries to see how your mood is changing.</div></div>
         <div class="toggle-switch on" id="scope-temporal" role="switch" aria-checked="true" aria-labelledby="label-temporal" tabindex="0">
           <div class="toggle-knob"></div>
         </div>
       </div>
       <div class="toggle-row">
-        <div><div class="toggle-label" id="label-goal_inference">Goal inference</div><div class="toggle-desc">Alignment scoring between entries and your stated goals.</div></div>
+        <div><div class="toggle-label" id="label-goal_inference">Progress towards your goals</div><div class="toggle-desc">Checks how closely your entries relate to the goals you set.</div></div>
         <div class="toggle-switch on" id="scope-goal_inference" role="switch" aria-checked="true" aria-labelledby="label-goal_inference" tabindex="0">
           <div class="toggle-knob"></div>
         </div>
       </div>
       <div class="toggle-row">
-        <div><div class="toggle-label" id="label-ai_full_history">Nook AI full history access</div><div class="toggle-desc">When off, Nook AI chat only sees the current conversation, not your journal history.</div></div>
+        <div><div class="toggle-label" id="label-ai_full_history">Let Nook AI read past entries</div><div class="toggle-desc">When off, Nook AI only sees the chat you are having now, not your journal.</div></div>
         <div class="toggle-switch on" id="scope-ai_full_history" role="switch" aria-checked="true" aria-labelledby="label-ai_full_history" tabindex="0">
           <div class="toggle-knob"></div>
         </div>
@@ -111,38 +111,38 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
   </div>
 
   <div class="pcard">
-    <h2>AI response calibration</h2>
-    <p class="pcard-sub">Adjust how proactively MindNook responds to emotional patterns. Changes here apply to future entries only.</p>
+    <h2>How often MindNook checks in</h2>
+    <p class="pcard-sub">Choose how quickly MindNook should reach out when your writing suggests you may be struggling. Changes apply to new entries only.</p>
     <div id="calibrationWizardContainer"></div>
   </div>
 
   <div class="pcard">
-    <h2>Autonomy</h2>
-    <p class="pcard-sub">Choose how strongly MindNook should avoid intrusive responses.</p>
-    <label class="toggle-label" for="autonomyPref">Preference for autonomy (higher means a lighter touch): <strong id="autonomyPrefVal">0.50</strong></label>
+    <h2>Your personal space</h2>
+    <p class="pcard-sub">Choose how much MindNook should hold back from stepping in.</p>
+    <label class="toggle-label" for="autonomyPref">How much space you want (a higher number means MindNook steps in less): <strong id="autonomyPrefVal">0.50</strong></label>
     <input type="range" id="autonomyPref" min="0" max="1" step="0.05" value="0.5" style="width:100%;margin:8px 0 18px;">
     <button class="pbtn" id="prefSaveBtn" disabled>Save preferences</button>
     <div class="status-line" id="prefStatus" role="status" aria-live="polite"></div>
   </div>
 
   <div class="pcard">
-    <h2>Export your data</h2>
-    <p class="pcard-sub">Download a readable PDF summary, or a JSON file with every stored field, including the full analysis for each entry. Non-Latin text appears in the PDF as pictures, so use JSON if you need to search or copy it.</p>
+    <h2>Download your data</h2>
+    <p class="pcard-sub">Get an easy-to-read PDF summary, or a data file (JSON) containing everything we have saved, including the full analysis of each entry. In the PDF, writing that does not use the English alphabet (such as Hindi or Telugu) appears as pictures. Choose the data file if you need to search or copy that text.</p>
     <button class="pbtn filled" id="exportBtn" data-onclick="privacy_center-1">Download summary (PDF)</button>
     <button class="pbtn" id="exportJsonBtn">Download all data (JSON)</button>
     <div class="status-line" id="exportStatus"></div>
-    <p class="export-summary">Files are built in your browser and saved straight to this device.</p>
+    <p class="export-summary">Your files are created on this device and saved directly to it.</p>
   </div>
 
   <div class="pcard">
     <h2>Profile and goals</h2>
-    <p class="pcard-sub">Change your country, recent emotions, stress level, feature switches and journaling goals.</p>
+    <p class="pcard-sub">Change your country, recent emotions, stress level, which features are on, and your journaling goals.</p>
     <a class="pbtn nav-icon" href="settings.html" style="text-decoration:none;">Open Profile &amp; Goals</a>
   </div>
 
   <div class="pcard">
     <h2>Delete my data</h2>
-    <p class="pcard-sub">Permanently deletes your journal entries, goals, preferences (including initial emotions and stress level), Nook AI chat history, feedback, and safety and moderation records, and clears MindNook data saved in this browser. We keep your account, your privacy consent choices (so features you turned off stay off), and short-lived request counters used to prevent abuse. Data cached on your other devices stays there until you sign out on them.</p>
+    <p class="pcard-sub">This permanently deletes your journal entries, goals, settings (including the emotions and stress level you first chose), Nook AI chats, feedback, and records of anything flagged for safety. It also clears MindNook information saved in this browser. We keep your account, your privacy choices (so anything you turned off stays off) and temporary usage counts that help stop misuse. Copies saved on your other devices remain until you sign out on them.</p>
     <button class="pbtn danger" id="deleteOpenBtn" data-onclick="privacy_center-2">Delete my journal data</button>
     <div class="delete-confirm" id="deleteConfirm">
       <label for="deletePhrase">Type <strong>DELETE MY DATA</strong> to confirm</label>
@@ -157,7 +157,7 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
 
   <div class="pcard">
     <h2>Delete my account</h2>
-    <p class="pcard-sub">Permanently removes your sign-in account together with all your data and consent choices. This cannot be undone, so export anything you want to keep first.</p>
+    <p class="pcard-sub">This permanently deletes your account, all your data and your privacy choices. It cannot be undone, so download anything you want to keep first.</p>
     <button class="pbtn danger" id="accountOpenBtn">Delete my account</button>
     <div class="delete-confirm" id="accountConfirm">
       <label for="accountPhrase">Type <strong>DELETE MY ACCOUNT</strong> to confirm</label>
