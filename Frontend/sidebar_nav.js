@@ -8,7 +8,7 @@
     {href:'canvas.html',label:'Journal',icon:'feather'},
     {href:'sentiment.html',label:'Sentiment Analysis',icon:'pulse'},
     {href:'vocab.html',label:'Vocab Analysis',icon:'bars'},
-    {href:'analysis.html',label:'Insights',icon:'activity'},
+    {href:'Insights.html',label:'Insights',icon:'activity'},
     {href:'history.html',label:'History',icon:'clock'},
     {href:'nook-ai.html',label:'Nook AI',icon:'spark'},
     {href:'settings.html',label:'Profile & Goals',icon:'sliders'},
