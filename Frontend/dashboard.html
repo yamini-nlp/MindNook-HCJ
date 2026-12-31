@@ -145,6 +145,12 @@ canvas.mini-chart{width:100%;height:100%;}
 @media(max-width:1100px){.stats-row{grid-template-columns:repeat(6,minmax(0,1fr));}.stat-card{grid-column:span 2;}.stat-card:nth-child(n+4){grid-column:span 3;}.top-row,.content-row{grid-template-columns:minmax(0,1fr);}.content-side{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));}}
 @media(max-width:900px){.main{padding:0 22px 64px;}.hero{grid-template-columns:1fr;gap:26px;}.streak-card{display:none;}}
 @media(max-width:600px){.stats-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}.stat-card,.stat-card:nth-child(n+4){grid-column:auto;}.stat-card:nth-child(5){grid-column:1/-1;}.search-input{margin-left:0;width:100%;}}
+.rec-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:36px;}
+.rec-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:22px;font-size:0.82rem;line-height:1.8;color:var(--text2);}
+.rec-tag{font-family:'Playfair Display',serif;font-size:1.05rem;color:var(--gold2);margin-bottom:8px;}
+.rec-why{margin-top:12px;font-size:0.72rem;color:var(--text3);}
+.rec-note{grid-column:1/-1;text-align:center;color:var(--text3);}
+@media(max-width:600px){.rec-grid{grid-template-columns:minmax(0,1fr);}}
 </style>
 </head>
 <body>
@@ -226,6 +232,15 @@ canvas.mini-chart{width:100%;height:100%;}
           <div class="mood-bar-row"><div class="mb-label">Negative</div><div class="mb-track"><div class="mb-fill neg" id="mb-neg"></div></div><div class="mb-pct" id="mb-neg-pct">0%</div></div>
         </div>
       </div>
+    <section id="recommendationSection">
+      <div class="section-header">
+        <h2 class="section-title">Nook AI Recommendations</h2>
+        <a class="section-link" href="nook-ai.html">Open Nook AI →</a>
+      </div>
+      <div class="rec-grid" id="recommendationList">
+        <div class="rec-card rec-note">Reading your recent entries…</div>
+      </div>
+    </section>
     <div class="section-header">
       <div class="section-title">Recent Entries</div>
       <a class="section-link" href="history.html">View History →</a>
@@ -244,11 +259,6 @@ canvas.mini-chart{width:100%;height:100%;}
     <div class="sidebar-card">
       <div class="sb-title">Weekly Summary</div>
       <div class="sb-summary" id="weeklySummary"><span class="sc-loading">Calculating…</span></div>
-    </div>
-    <div class="sidebar-card">
-      <div class="sb-title">Reminders</div>
-      <div id="reminderList"><span class="sc-loading">Loading…</span></div>
-      <a href="settings.html" class="sb-cta">Change reminders →</a>
     </div>
     <div class="sidebar-card">
       <div class="sb-title">Reflection</div>
