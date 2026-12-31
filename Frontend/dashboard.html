@@ -29,8 +29,6 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
 ::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-track{background:transparent;}::-webkit-scrollbar-thumb{background:rgba(217,197,178,0.18);border-radius:2px;}
 #bgCanvas{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.18;}
 .page{position:relative;z-index:1;display:flex;}
-.main{flex:1;min-width:0;padding:0 48px 100px;}
-.sidebar{width:288px;flex-shrink:0;padding:36px 0 80px 8px;}
 .hero{display:grid;grid-template-columns:1fr auto;align-items:center;gap:48px;padding:56px 0 48px;border-bottom:1px solid var(--border);margin-bottom:44px;}
 .hero-greeting{font-family:'Playfair Display',serif;font-size:clamp(2.2rem,4.5vw,3.4rem);font-weight:400;line-height:1.12;color:var(--text);margin-bottom:14px;}
 .hero-greeting em{font-style:italic;color:var(--gold2);font-weight:400;}
@@ -50,7 +48,6 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
 .ai-banner{display:flex;align-items:center;gap:12px;background:rgba(217,197,178,0.04);border:1px solid var(--border);border-radius:14px;padding:13px 20px;margin-bottom:32px;font-family:'DM Sans',sans-serif;font-size:0.78rem;font-weight:300;color:var(--text3);letter-spacing:0.3px;}
 .banner-dot{width:6px;height:6px;border-radius:50%;background:rgba(217,197,178,0.45);animation:blink 2s infinite;flex-shrink:0;}
 @keyframes blink{0%,100%{opacity:1;}50%{opacity:0.25;}}
-.stats-row{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:44px;}
 .stat-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:22px 20px;cursor:pointer;transition:all 0.28s ease;position:relative;overflow:hidden;opacity:0;animation:fadeUp 0.6s forwards;}
 .stat-card:nth-child(1){animation-delay:0.08s;}.stat-card:nth-child(2){animation-delay:0.16s;}.stat-card:nth-child(3){animation-delay:0.24s;}.stat-card:nth-child(4){animation-delay:0.32s;}.stat-card:nth-child(5){animation-delay:0.40s;}
 .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:18px 18px 0 0;background:linear-gradient(90deg,transparent,rgba(217,197,178,0.15),transparent);opacity:0;transition:opacity 0.3s;}
@@ -63,7 +60,6 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
 .sc-bar{margin-top:14px;height:2px;background:rgba(217,197,178,0.08);border-radius:1px;overflow:hidden;}
 .sc-bar-fill{height:100%;background:linear-gradient(90deg,rgba(217,197,178,0.5),rgba(217,197,178,0.15));border-radius:1px;width:0;transition:width 1.6s cubic-bezier(.4,0,.2,1);}
 .sc-trend{font-family:'DM Sans',sans-serif;font-size:0.72rem;font-weight:300;margin-top:9px;color:var(--gold2);}
-.cta-section{background:var(--cream);border-radius:24px;padding:56px 48px;margin-bottom:44px;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;}
 .cta-section::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% -20%,rgba(27,46,43,0.05),transparent 60%);pointer-events:none;}
 .cta-eyebrow{font-family:'DM Sans',sans-serif;font-size:0.62rem;font-weight:500;letter-spacing:4px;text-transform:uppercase;color:var(--text-dark3);margin-bottom:20px;position:relative;z-index:1;}
 .cta-heading{font-family:'Playfair Display',serif;font-size:clamp(1.7rem,3vw,2.4rem);font-weight:400;color:var(--text-dark);margin-bottom:28px;line-height:1.2;position:relative;z-index:1;}
@@ -78,7 +74,6 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
 .empty-sub{font-family:'DM Sans',sans-serif;font-size:0.85rem;font-weight:300;color:var(--text2);line-height:1.85;max-width:360px;margin-bottom:24px;}
 .empty-btn{padding:11px 30px;border-radius:50px;background:rgba(217,197,178,0.07);border:1px solid var(--border2);color:var(--gold2);font-family:'DM Sans',sans-serif;font-size:0.72rem;font-weight:400;letter-spacing:2px;text-transform:uppercase;cursor:pointer;text-decoration:none;transition:all 0.22s;}
 .empty-btn:hover{background:rgba(217,197,178,0.12);}
-.analytics-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-bottom:44px;}
 .panel{border-radius:22px;padding:30px 30px 26px;background:var(--card);border:1px solid var(--border);}
 .panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px;}
 .panel-title{font-family:'Playfair Display',serif;font-size:1.25rem;font-weight:400;color:var(--text);}
@@ -86,7 +81,6 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
 .time-tabs{display:flex;gap:4px;}
 .ttab{font-family:'DM Sans',sans-serif;font-size:0.62rem;letter-spacing:1.5px;text-transform:uppercase;font-weight:400;padding:5px 12px;border-radius:50px;border:1px solid transparent;cursor:pointer;color:var(--text3);transition:all 0.2s;}
 .ttab.active{border-color:var(--border2);color:var(--gold2);}
-.chart-wrap{position:relative;height:130px;}
 canvas.mini-chart{width:100%;height:100%;}
 .mood-bars{display:flex;flex-direction:column;gap:12px;margin-top:18px;}
 .mood-bar-row{display:flex;align-items:center;gap:14px;}
@@ -97,24 +91,10 @@ canvas.mini-chart{width:100%;height:100%;}
 .mb-fill.neu{background:linear-gradient(90deg,rgba(217,197,178,0.4),rgba(217,197,178,0.1));}
 .mb-fill.neg{background:linear-gradient(90deg,rgba(196,118,138,0.6),rgba(196,118,138,0.15));}
 .mb-pct{font-family:'DM Sans',sans-serif;font-size:0.72rem;font-weight:300;color:var(--text3);width:36px;text-align:right;}
-.insight-list{display:flex;flex-direction:column;gap:14px;}
-.insight-item{display:flex;align-items:flex-start;gap:14px;padding:15px 17px;border-radius:14px;border:1px solid var(--border);background:var(--card2);transition:border-color 0.2s;}
-.insight-item:hover{border-color:var(--border2);}
-.ii-icon{width:30px;height:30px;border-radius:50%;flex-shrink:0;background:rgba(217,197,178,0.05);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12px;margin-top:1px;color:var(--gold2);}
-.ii-label{font-family:'DM Sans',sans-serif;font-size:0.62rem;font-weight:500;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:4px;}
-.ii-text{font-family:'DM Sans',sans-serif;font-size:0.78rem;font-weight:300;color:var(--text2);line-height:1.75;}
-.ii-delta{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-family:'DM Sans',sans-serif;font-size:0.72rem;font-weight:400;color:var(--gold2);}
 .section-header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:22px;}
 .section-title{font-family:'Playfair Display',serif;font-size:1.5rem;font-weight:400;color:var(--text);}
 .section-link{font-family:'DM Sans',sans-serif;font-size:0.62rem;font-weight:400;letter-spacing:2px;text-transform:uppercase;color:var(--text3);cursor:pointer;transition:color 0.2s;text-decoration:none;}
 .section-link:hover{color:var(--gold2);}
-.ai-cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:44px;}
-.ai-card{border-radius:18px;padding:24px;cursor:pointer;transition:all 0.28s ease;background:var(--card);border:1px solid var(--border);}
-.ai-card:hover{border-color:var(--border2);transform:translateY(-3px);}
-.ac-tag{font-family:'DM Sans',sans-serif;font-size:0.62rem;font-weight:500;letter-spacing:2.5px;text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:8px;color:var(--text3);}
-.ac-dot{width:4px;height:4px;border-radius:50%;background:rgba(217,197,178,0.4);}
-.ac-text{font-family:'DM Sans',sans-serif;font-size:0.82rem;font-weight:300;line-height:1.85;color:var(--text2);}
-.ac-footer{font-family:'DM Sans',sans-serif;margin-top:14px;font-size:0.7rem;font-weight:300;color:var(--text3);}
 .entries-filters{display:flex;align-items:center;gap:10px;margin-bottom:22px;flex-wrap:wrap;}
 .filter-pill{padding:7px 18px;border-radius:50px;border:1px solid var(--border);font-family:'DM Sans',sans-serif;font-size:0.62rem;font-weight:400;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);cursor:pointer;transition:all 0.2s;background:transparent;}
 .filter-pill:hover{border-color:var(--border2);color:var(--text2);}
@@ -122,7 +102,6 @@ canvas.mini-chart{width:100%;height:100%;}
 .search-input{margin-left:auto;background:var(--card);border:1px solid var(--border);border-radius:50px;padding:8px 18px;font-family:'DM Sans',sans-serif;font-size:0.75rem;font-weight:300;color:var(--text2);outline:none;width:200px;transition:border-color 0.2s;}
 .search-input::placeholder{color:var(--text3);}
 .search-input:focus{border-color:var(--border2);}
-.entry-cards{display:flex;flex-direction:column;gap:14px;margin-bottom:44px;}
 .entry-card{border-radius:18px;padding:24px 26px;cursor:pointer;transition:all 0.28s;display:grid;grid-template-columns:1fr auto;gap:18px;align-items:start;background:var(--card);border:1px solid var(--border);}
 .entry-card:hover{border-color:var(--border2);transform:translateX(4px);}
 .ec-date{font-family:'DM Sans',sans-serif;font-size:0.62rem;font-weight:500;letter-spacing:2.5px;text-transform:uppercase;margin-bottom:8px;color:var(--text3);}
@@ -133,7 +112,6 @@ canvas.mini-chart{width:100%;height:100%;}
 .ec-right{text-align:right;}
 .ec-words{font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:400;color:var(--text3);}
 .ec-wlbl{font-family:'DM Sans',sans-serif;font-size:0.6rem;font-weight:400;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);opacity:0.6;}
-.sidebar-card{border-radius:18px;padding:20px;margin-bottom:15px;background:var(--card);border:1px solid var(--border);}
 .sidebar-card.accent{background:var(--cream2);border-color:rgba(217,197,178,0.3);}
 .sb-title{font-family:'DM Sans',sans-serif;font-size:0.62rem;font-weight:500;letter-spacing:3px;text-transform:uppercase;margin-bottom:14px;color:var(--text3);}
 .sidebar-card.accent .sb-title{color:var(--text-dark3);}
@@ -150,9 +128,23 @@ canvas.mini-chart{width:100%;height:100%;}
 .sb-attr{font-family:'DM Sans',sans-serif;font-size:0.68rem;font-weight:300;letter-spacing:0.5px;color:var(--text3);}
 .sc-loading{font-family:'DM Sans',sans-serif;color:var(--text3);animation:blink 1.5s infinite;font-size:0.75rem;font-weight:300;}
 @keyframes fadeUp{from{opacity:0;transform:translateY(22px);}to{opacity:1;transform:translateY(0);}}
-@media(max-width:1200px){.sidebar{display:none;}.stats-row{grid-template-columns:repeat(3,1fr);}}
-@media(max-width:900px){.main{padding:0 22px 64px;}.hero{grid-template-columns:1fr;gap:26px;}.streak-card{display:none;}.analytics-grid{grid-template-columns:1fr;}.ai-cards{grid-template-columns:1fr;}.stats-row{grid-template-columns:repeat(2,1fr);}}
-@media(max-width:600px){.stats-row{grid-template-columns:1fr 1fr;}}
+
+.main{flex:1;min-width:0;max-width:1320px;margin:0 auto;padding:0 40px 80px;}
+.stats-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px;margin-bottom:20px;}
+.top-row,.content-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;margin-bottom:20px;}
+.content-row{align-items:start;margin-bottom:0;}
+.content-side,#analyticsSection{min-width:0;}
+.content-side{display:grid;gap:20px;}
+.cta-section{background:var(--cream);border-radius:22px;padding:44px 32px;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
+.sidebar-card{border-radius:22px;padding:26px;background:var(--card);border:1px solid var(--border);}
+.top-row .sidebar-card{display:flex;flex-direction:column;justify-content:space-between;gap:16px;}
+.content-main .panel{margin-bottom:36px;}
+.content-main .empty-state{margin-bottom:0;}
+.chart-wrap{position:relative;height:190px;}
+.entry-cards{display:flex;flex-direction:column;gap:14px;}
+@media(max-width:1100px){.stats-row{grid-template-columns:repeat(6,minmax(0,1fr));}.stat-card{grid-column:span 2;}.stat-card:nth-child(n+4){grid-column:span 3;}.top-row,.content-row{grid-template-columns:minmax(0,1fr);}.content-side{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));}}
+@media(max-width:900px){.main{padding:0 22px 64px;}.hero{grid-template-columns:1fr;gap:26px;}.streak-card{display:none;}}
+@media(max-width:600px){.stats-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}.stat-card,.stat-card:nth-child(n+4){grid-column:auto;}.stat-card:nth-child(5){grid-column:1/-1;}.search-input{margin-left:0;width:100%;}}
 </style>
 </head>
 <body>
@@ -195,22 +187,30 @@ canvas.mini-chart{width:100%;height:100%;}
     <div class="stat-card highlight"><div class="sc-label">Writing Streak</div><div class="sc-val" id="stat-streak">—</div><div class="sc-sub">Consecutive days</div><div class="sc-bar"><div class="sc-bar-fill" id="bar-streak"></div></div><div class="sc-trend" id="trend-streak">—</div></div>
     <div class="stat-card"><div class="sc-label">Avg Corrections</div><div class="sc-val" id="stat-mistakes">—</div><div class="sc-sub">Per entry</div><div class="sc-bar"><div class="sc-bar-fill" id="bar-mistakes"></div></div><div class="sc-trend" id="trend-mistakes">—</div></div>
   </div>
+  <div class="top-row">
   <section class="cta-section">
     <div class="cta-eyebrow">Begin Reflection</div>
     <div class="cta-heading">What will you explore today?</div>
     <a href="canvas.html" class="cta-btn"><span class="cta-plus">+</span>&nbsp; New Journal Entry</a>
     <div class="cta-prompts"><span class="cta-prompt" id="ctaPrompt">"What's been on your mind today?"</span></div>
   </section>
+    <div class="sidebar-card accent">
+      <div class="sb-title">Daily Prompt</div>
+      <div class="sb-prompt" id="dailyPrompt">"What did today ask of you that you didn't expect?"</div>
+      <a href="canvas.html" class="sb-cta">Write Now →</a>
+    </div>
+  </div>
+  <div class="content-row">
+  <div class="content-main">
   <div id="emptyState" style="display:none;">
     <div class="empty-state">
       <div class="empty-icon">◎</div>
       <div class="empty-title">Your story begins here</div>
-      <div class="empty-sub">No entries yet. Once you start journaling, your personal stats, mood trends, and AI insights appear here — shown in your account.</div>
+      <div class="empty-sub">No entries yet. Once you start journaling, your personal stats and mood trends appear here — shown in your account.</div>
       <a href="canvas.html" class="empty-btn">Write Your First Entry →</a>
     </div>
   </div>
   <div id="analyticsSection" style="display:none;">
-    <div class="analytics-grid">
       <div class="panel">
         <div class="panel-head">
           <div class="panel-title">Mood Timeline</div>
@@ -226,31 +226,6 @@ canvas.mini-chart{width:100%;height:100%;}
           <div class="mood-bar-row"><div class="mb-label">Negative</div><div class="mb-track"><div class="mb-fill neg" id="mb-neg"></div></div><div class="mb-pct" id="mb-neg-pct">0%</div></div>
         </div>
       </div>
-      <div class="panel">
-        <div class="panel-head">
-          <div class="panel-title">AI Growth Analysis</div>
-          <div class="panel-tag" id="growth-tag">Generating…</div>
-        </div>
-        <div class="insight-list" id="insightList">
-          <div class="insight-item"><div class="ii-icon">◎</div><div><div class="ii-label">Loading</div><div class="ii-text sc-loading">Analyzing your entries…</div></div></div>
-        </div>
-      </div>
-    </div>
-    <div class="panel" id="baselineComparisonPanel" style="margin-bottom:44px;">
-      <div class="panel-head">
-        <div class="panel-title">Population vs Personal Baseline</div>
-        <div class="panel-tag" title="μ_pop is an illustrative reference, not a clinically validated norm">Illustrative reference</div>
-      </div>
-      <div class="chart-wrap" style="height:170px;"><canvas id="baselineComparisonChart" class="mini-chart"></canvas></div>
-      <div id="baselineComparisonStrip" style="margin-top:18px;"></div>
-    </div>
-    <div class="section-header">
-      <div class="section-title">AI Insights</div>
-      <a class="section-link" href="nook-ai.html">Open Nook AI →</a>
-    </div>
-    <div class="ai-cards" id="aiCards">
-      <div class="ai-card" style="grid-column:1/-1;padding:32px;text-align:center;"><div class="sc-loading">Generating personalized insights…</div></div>
-    </div>
     <div class="section-header">
       <div class="section-title">Recent Entries</div>
       <a class="section-link" href="history.html">View History →</a>
@@ -264,14 +239,8 @@ canvas.mini-chart{width:100%;height:100%;}
     </div>
     <div class="entry-cards" id="entryCards"></div>
   </div>
-</div>
-<div class="sidebar">
-  <div style="padding-top:36px;">
-    <div class="sidebar-card accent">
-      <div class="sb-title">Daily Prompt</div>
-      <div class="sb-prompt" id="dailyPrompt">"What did today ask of you that you didn't expect?"</div>
-      <a href="canvas.html" class="sb-cta">Write Now →</a>
-    </div>
+  </div>
+  <aside class="content-side">
     <div class="sidebar-card">
       <div class="sb-title">Weekly Summary</div>
       <div class="sb-summary" id="weeklySummary"><span class="sc-loading">Calculating…</span></div>
@@ -286,6 +255,7 @@ canvas.mini-chart{width:100%;height:100%;}
       <div class="sb-quote">"Writing is the painting of the voice."</div>
       <div class="sb-attr">— Voltaire</div>
     </div>
+  </aside>
   </div>
 </div>
 </div>
