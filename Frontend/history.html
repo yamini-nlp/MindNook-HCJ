@@ -101,6 +101,17 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
 .timeline{padding:20px 20px 48px;}
 .entry-row{padding:14px 16px;}
 }
+.action{text-align:center;padding:24px 52px 68px;position:relative;z-index:2}
+.big-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:12px 16px;border-radius:50px;background:var(--gold);color:var(--bg3);border:1px solid transparent;font-family:'DM Sans',sans-serif;font-size:0.88rem;font-weight:500;text-align:center;text-decoration:none;cursor:pointer;transition:all 0.3s;letter-spacing:0.5px}
+.big-btn:hover{background:var(--gold3);transform:translateY(-2px);box-shadow:0 12px 30px rgba(217,197,178,0.15)}
+.btn-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:480px;margin:0 auto}
+.big-btn.ghost{background:transparent;border-color:var(--border2);color:var(--text2)}
+.big-btn.ghost:hover{background:var(--gsoft);color:var(--text)}
+@media(max-width:800px){
+.action{padding:12px 12px 48px}
+.btn-row{gap:8px}
+.big-btn{padding:10px 6px;font-size:0.72rem;line-height:1.35}
+}
 </style>
 </head>
 <body>
@@ -149,6 +160,12 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
     <h2>No entries yet</h2>
     <p>Write your first journal entry and it will appear here.</p>
     <a href="canvas.html" class="pill filled">Begin Writing</a>
+</div>
+<div class="action">
+    <div class="btn-row">
+        <a href="Insights.html" class="big-btn ghost">← Insights</a>
+        <a href="nook-ai.html" class="big-btn">✦ Nook AI</a>
+    </div>
 </div>
 <script src="pages/history.js"></script>
 </body>
