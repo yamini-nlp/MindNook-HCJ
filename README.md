@@ -1,459 +1,235 @@
-# 🧠 MindNook — Sentiment-Aware Reflective Writing System
+<div align="center">
 
-A full-stack journaling platform implementing a five-layer NLP framework for real-time sentiment analysis, longitudinal mood tracking, and utility-based AI response selection — built as the reference implementation of a published system-level framework, with client-side safety screening, per-user privacy controls, and an automated test suite.
+# MindNook
 
-**Live Demo:** https://mindnook-hcj.vercel.app/
+A journaling web app that analyses each entry, compares it with the writer's own history, and offers a reflective AI companion with user-controlled privacy settings.
 
-**Repository:** https://github.com/yamini-nlp/MindNook-HCJ
+[Live demo](https://mindnook-hcj.vercel.app/) · [Source](https://github.com/yamini-nlp/MindNook-HCJ) · [Architecture](#architecture) · [Evaluation](#evaluation) · [Limitations](#limitations)
 
-**Preprint:** https://doi.org/10.36227/techrxiv.177274130.07417144/v1
+![JavaScript](https://img.shields.io/badge/frontend-HTML%20%2F%20JavaScript-informational?style=flat-square)
+![Backend](https://img.shields.io/badge/backend-Supabase%20Edge%20Functions-informational?style=flat-square)
+![Model](https://img.shields.io/badge/model-gpt--oss--120b%20via%20Groq-informational?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-100%20passing%2C%2031%20Dec%202026-success?style=flat-square)
+![License](https://img.shields.io/badge/license-CC%20BY%204.0-lightgrey?style=flat-square)
 
-![Stack](https://img.shields.io/badge/Stack-HTML%20%7C%20JS%20%7C%20Deno%20%7C%20Supabase-blue?style=flat-square)
-![LLM](https://img.shields.io/badge/LLM-gpt--oss--120b%20%7C%20Groq-orange?style=flat-square)
-![DB](https://img.shields.io/badge/Database-Supabase%20PostgreSQL-green?style=flat-square)
-![Tests](https://img.shields.io/badge/Tests-100%20passing%20(Vitest)-brightgreen?style=flat-square)
-![License](https://img.shields.io/badge/License-CC%20BY%204.0-lightgrey?style=flat-square)
-
----
-
-## 💡 Motivation
-
-Most journaling tools are passive storage: they collect text and return nothing. There is no mechanism to track emotional trends over time, weigh a new entry against a user's own history rather than a fixed population average, or decide — in a principled, adjustable way — when a reflective AI companion should simply listen versus when it should gently intervene, with a safeguard for when it gets that decision wrong. MindNook implements a five-layer analytical framework (sentiment, pragmatics, temporal trend, goal alignment, utility-based action selection) first specified in a published preprint, wraps it in a moderation and crisis-safety layer, and gives the user direct control over what gets inferred about them and what happens to that data.
+</div>
 
 ---
 
-## 📖 Overview
+## 🌱 Motivation
 
-MindNook is the prototype system described in the accompanying TechRxiv (IEEE) preprint:
+A journal usually stores text and returns nothing. MindNook explores what a writing tool can reasonably say back: how an entry compares with the writer's usual mood, how that mood is moving, and when a companion should only listen rather than check in. The last question is treated as a decision with two kinds of error, an unneeded check-in and a missed one, whose relative cost the writer can set.
 
-> Gabu Sai Yamini Devi. *A System-Level Framework for Sentiment-Aware Reflective Writing Systems.* TechRxiv (IEEE Preprint), February 2026. DOI: [10.36227/techrxiv.177274130.07417144/v1](https://doi.org/10.36227/techrxiv.177274130.07417144/v1)
+The design follows a five-layer framework described in a preprint by the author:
 
-The application computes the framework layers on each journal entry (skipping any scope the user has switched off), persists each layer's output to PostgreSQL, and uses those outputs to dynamically construct the system prompt for the in-app AI companion, Nook AI — so the framework isn't just measured, it actively shapes what the user sees. A safety and consent layer sits around that core: acute-risk screening, LLM output moderation with regeneration, per-layer opt-outs, and full data export/delete.
+> Gabu Sai Yamini Devi. *A System-Level Framework for Sentiment-Aware Reflective Writing Systems: Modeling Temporal Emotional Patterns with Interpretability and Ethical Safety.* TechRxiv preprint, February 2026. [DOI](https://doi.org/10.36227/techrxiv.177274130.07417144/v1) · [PDF](sentiment_aware_framework.pdf)
 
----
+This is a personal research prototype. It is not a clinical or diagnostic tool.
 
-## ✨ What It Does
+## ✨ Features
 
-- **Reflective journaling** — a distraction-free rich-text editor (Quill.js) for daily entries.
-- **Real-time linguistic feedback** — lexical diversity (type-token ratio), tone-word ratios, and repeated/emotion-word extraction computed on every save.
-- **Personal baseline tracking** — each entry's sentiment score is compared against the user's own historical mean (`computeSentimentBaseline`, μ_user), reported as a z-score deviation (`computePersonalBaselineDelta`), alongside a separate fixed-reference comparison against a constant population point (mean 50, stdDev 15, `computePopulationDelta`) shown side-by-side on the dashboard.
-- **Longitudinal mood modelling** — a multi-window OLS regression over recent entries classifies the current trend across five labels (stable / declining / improving / cyclical / stabilizing).
-- **Hyperbole-aware crisis screening** — a client-side, negation-aware lexicon distinguishes figurative catastrophizing ("this ruined my whole week") from genuine acute-risk language before anything reaches the AI or an escalation banner.
-- **LLM output moderation** — every AI reply is checked against a moderation pass before being shown; an unsafe verdict triggers one regeneration attempt, with a fixed safe template as the final fallback (inside `analyze-journal`'s `mode=chat` request).
-- **Nook AI companion** — a chat interface whose system prompt is rebuilt per conversation from the live values of all five framework layers, so its tone is derived from the user's actual current state.
-- **Configurable + adaptive sensitivity** — users set their own false-positive/false-negative cost trade-off during onboarding through a calibration wizard (live τ* preview), and the underlying utility weights nudge automatically within fixed bounds based on the user's own feedback history, with one-click restore of the chosen calibration.
-- **Explanations and feedback** — every AI response can be expanded into its layer-by-layer reasoning, with a "this doesn't seem right" flag that records which layer the user disagreed with.
-- **Privacy controls** — five inference scopes (sentiment, pragmatic, temporal, goal inference, full-history chat access) can each be switched off independently, a self-serve data export, and a confirmation-gated permanent data deletion that leaves the account intact.
-- **Self-evaluation dashboard** — a research view computing false-intervention rate, missed-support rate, perceived appropriateness, and an autonomy-preservation proxy from the user's own feedback and escalation history.
-- **Longitudinal analytics** — a dashboard (Chart.js) visualising mood timelines, tone breakdowns, and trend direction across a user's entry history.
-- **Vocabulary and growth tools** — a vocabulary builder and a freeform canvas page alongside the core journaling flow.
-- **Accessibility pass** — the explanation panel, consent toggles, crisis banner, goal-clarification dialog, and calibration wizard have focus trapping, `aria-live` announcements, and keyboard-operable controls (`a11y_utils.js`); this has not yet been extended to every page in the app.
+**Writing and reflection** (for the person journaling)
+- A rich-text journal editor (Quill), with history, search, editing and deletion.
+- Per-entry mood, word statistics and lexical diversity, plus a short story generated from the entry.
+- A vocabulary page with grammar, word-choice and expression suggestions.
+- Dashboard and Insights pages with mood and writing trends over time.
 
----
+**Nook AI** (for talking entries over)
+- A chat companion that can draw on recent entries, including date-based questions such as "last week".
+- Expandable explanations of why a response style was chosen, with a way to disagree.
 
-## 🧠 Five-Layer Framework
+**Personalisation** (for deciding how the app behaves)
+- Journaling goals, with inferred goals confirmed by the user before use.
+- A check-in sensitivity setting, adjusted within fixed bounds by the user's feedback.
+- Feature switches and optional email reminders with one-click unsubscribe.
 
-| Layer | Function | Implementation |
+**Safety and privacy** (for people writing about private things)
+- Phrase-based risk screening in the browser and on the server, backed by a model classifier.
+- Five separate consent settings for sentiment, writing purpose, trends, goals and history access.
+- Data export (PDF or JSON), data deletion and account deletion.
+
+<a id="architecture"></a>
+
+## 🏛️ Architecture
+
+The frontend is static HTML, CSS and JavaScript with no framework or bundler. Server logic runs in Supabase Edge Functions (Deno), and data is stored in Supabase PostgreSQL.
+
+```mermaid
+flowchart TD
+    U[Journal entry] --> L[Browser: phrase screen and local analysis]
+    U --> A[analyze-journal]
+    A --> G[Groq API]
+    A -->|model results| L
+    L --> DB[(PostgreSQL with RLS)]
+    DB --> P[pragmatic-analysis]
+    P --> G
+    P --> DB
+    C[Nook AI chat] --> A
+    A --> M[Moderation of the chat reply]
+    M --> C
+```
+
+If entry analysis fails, the entry is still analysed locally and saved.
+
+### The five layers
+
+| Layer | Question it answers | Where it is computed |
 |---|---|---|
-| L1 — Sentiment Detection | Polarity + numeric score (0–100) | Client lexicon + LLM enrichment |
-| L2 — Pragmatic Analysis | Speech-act classification across five categories (assertion / expression / help-seeking / question / request) | `classifyPragmatic()` (client, lexical) + async LLM enrichment via `pragmatic-analysis` |
-| L3 — Temporal Pattern Recognition | Per-user trend classification over recent history | Multi-window OLS regression in `personal_baseline.js` |
-| L4 — Goal Alignment | Scoring against user-stated goals (typed explicit/implicit/meta), with a clarification loop for low-confidence inferred goals | `computeGoalAlignment()` + `user_goals` table + `goal_clarification.js` |
-| L5 — Utility-Based Action Selection | Response directive under a configurable, feedback-adjusted cost asymmetry τ* = C_fp / (C_fp + C_fn) | `buildUtilityScore()` + `applyEthicalFilter()`, with weights nudged server-side by `preference-learning` |
+| 1. Sentiment | What is the tone, on a 0–100 scale? | Model, with a local fallback |
+| 2. Pragmatics | Is this a statement, question, expression or request for help? | Local rules, then model enrichment |
+| 3. Temporal trend | Is mood stable, improving, declining, cyclical or stabilising? | Least-squares slopes in the browser |
+| 4. Goal alignment | How does the entry relate to the user's goals? | Local scoring, then model enrichment |
+| 5. Response choice | Affirm, encourage, reflect, support or intervene? | Utility scoring, in the browser and again on the server |
 
-All five outputs are persisted per entry and used to construct the Nook AI system prompt dynamically.
+Layer 5 uses a threshold τ = C_fp / (C_fp + C_fn), where C_fp is the cost of an unneeded check-in and C_fn the cost of a missed one.
 
----
+| Setting in the app | C_fp | C_fn | τ |
+|---|---|---|---|
+| Rarely | 0.60 | 0.40 | 0.60 |
+| Sometimes (default) | 0.40 | 0.60 | 0.40 |
+| Often | 0.25 | 0.75 | 0.25 |
 
-## 🛡️ Safety and Privacy Layer
+## 🔧 Engineering notes
 
-These sit around the five-layer framework rather than inside it, and are as load-bearing for a system that reads people's private reflections as the analytical layers themselves:
+- **Personal baseline.** An entry's score is compared with the writer's own past mean and spread, not only a fixed cutoff.
+- **Guards on intervention.** "Intervene" is downgraded when there are fewer than three earlier entries or the entry is not negative. A further guard looks for exaggerated phrasing.
+- **Reply moderation.** Chat replies are checked by a second model call. An unsafe reply is regenerated once; if it still fails, or the check is unavailable, a fixed reply is shown.
+- **One phrase list.** The server's risk phrases are the source; the build step generates the browser copy, and tests check the two agree.
+- **Feedback adjustment.** After at least 10 feedback events, weights move in small bounded steps based on the last 20. This is a heuristic, not model training.
+- **Access control.** Row-Level Security is enabled on the application's tables, functions check the user session or a secret or signed token, and model and data endpoints are rate-limited.
+- **Model settings.** `openai/gpt-oss-120b` on Groq by default (`GROQ_MODEL` overrides it). Temperature is 0 for safety checks, 0.2–0.3 for analysis and 0.7 for generated prose.
 
-| Component | What it does |
-|---|---|
-| `crisis_screen.js` | Client-side, negation-aware lexicon match for acute-risk phrasing; does not call an LLM, so it works even if the network is unavailable |
-| `hyperbole_lexicon.js` | Distinguishes superlative/absolutist figurative language ("worst day ever") from literal risk statements, reducing false escalation on ordinary venting |
-| `crisis_banner.js` + escalation logging | Renders an acute-risk banner with crisis resources, or a softer pattern-level note for sustained low mood |
-| Moderation inside `analyze-journal` | Every chat reply is checked by a second LLM pass before it is returned; an unsafe verdict triggers one regeneration, then a fixed safe template. If the moderation call fails, the safe template is returned |
-| `user_consent_scopes` + Privacy Center | Sentiment, pragmatic, temporal, goal-inference, and full-history-chat-access are each independently toggleable; turning one off stops that computation, it doesn't just hide the output |
-| `privacy-export` / `privacy-delete` edge functions | Full export of entries, goals, preferences, and every analysis layer; deletion requires a typed confirmation phrase (or fresh re-authentication) server-side, cascading across all user-linked tables while leaving the auth account active |
-| `preference-learning` edge function | Reads the user's feedback history; once at least 10 feedback events exist (evaluated over a rolling window of 20), nudges `w_task` / `w_safety` / `lambda_autonomy` / `cfp_weight` / `cfn_weight` by fixed steps (up to ±0.02, with some weights stepped at half that) clamped to hand-set bounds — a bounded heuristic adjustment, not a trained model |
-| `research-metrics` edge function + Research view | Computes false-intervention rate, missed-support rate, perceived appropriateness, and an autonomy-preservation proxy from the user's own feedback/escalation rows — explicitly single-user descriptive statistics, not a validation study |
-| `a11y_utils.js` | Shared focus-trap and `aria-live` helpers applied to the explanation panel, consent toggles, crisis banner, goal-clarification dialog, and calibration wizard |
+<a id="evaluation"></a>
 
----
+## 🧪 Evaluation
 
-## 🏗️ System Architecture
+**What was measured:** software behaviour only. On 31 December 2026, with Vitest 5.1.2 on Node 22.24.0, all 100 tests in 15 files passed.
 
-```
-User Entry (Quill Rich Text Editor)
-        │
-        ▼
-  [Client-Side NLP — personal_baseline.js]
-  ├── Tokenisation, TTR, tone classification (negation-aware, phrase matching)
-  ├── Individual baseline: μ_user = mean(sentiment_scores), Δ_personal = z-score vs μ_user
-  ├── Fixed-reference comparison against a constant population point (mean 50, stdDev 15)
-  ├── L2: Pragmatic classification (assertion / expression / help-seeking / question / request)
-  ├── L3: OLS regression trend over recent entries
-  ├── L4: Goal alignment vs typed user_goals
-  └── L5: τ* = C_fp / (C_fp + C_fn); applyEthicalFilter()
-        │
-        ├──▶ [crisis_screen.js] acute-risk phrase check (client-side, no network dependency)
-        │         │
-        │         ▼
-        │   [crisis_banner.js] acute / pattern escalation
-        ▼
-  [Edge Function: analyze-journal — Deno / Supabase]
-  ├── mode=analysis  → structured per-entry analysis record
-  ├── mode=chat      → Nook AI with a server-built system prompt
-  └── mode=insights  → AI growth cards for the analytics dashboard
-        │
-        ▼
-  [Edge Function: pragmatic-analysis — Deno / Supabase]
-  ├── Validates the caller's Supabase JWT via supabase.auth.getUser() before any inference
-  ├── Enriches L2 (pragmatic) and L4 (goal alignment) via Groq (openai/gpt-oss-120b by default, temp 0.2)
-  └── Recomputes L5 (utility action) server-side from the enriched values
-        │
-        ▼
-  [Edge Functions: preference-learning · research-metrics · privacy-export · privacy-delete · user-history]
-        │
-        ▼
-  [Supabase PostgreSQL]
-  ├── Structured analysis record per entry
-  ├── user_goals (typed: explicit / implicit / meta)
-  ├── user_consent_scopes, escalation events, action_feedback, explanation_feedback, moderation_events
-  ├── user_preferences: goals, C_fp, C_fn, utility weights, intervention_preference
-  └── Row-Level Security on every user-scoped table
-```
-
-> **Graceful degradation:** if entry analysis or enrichment fails, the client keeps its locally computed values; Nook AI chat and story generation show a retry or unavailable message instead.
-
----
-
-## 🔬 Client-Side NLP Module (`personal_baseline.js`)
-
-Computed independently of the LLM on every entry save, so the app has usable output even before (or if) any network call returns:
-
-- **Type-Token Ratio (TTR):** lexical diversity index
-- **Tone word ratio:** positive / negative / neutral counts via custom lexicons, with phrase-level matching for help-seeking and expressive speech
-- **Individual baseline deviation:** `computeSentimentBaseline()` computes μ_user from entry history; `computePersonalBaselineDelta()` returns the current entry's z-score deviation from it
-- **Fixed population reference:** `computePopulationDelta()` compares the current score against a constant reference point (`{ mean: 50, stdDev: 15 }` in `baseline_constants.js`) rather than any measured population — shown on the dashboard alongside the personal baseline, not in place of it
-- **L2 pragmatic classification:** `classifyPragmatic()` — sentence-level speech-act detection across five categories (assertion, expression, help-seeking, question, request) via lexical pattern matching, no LLM required
-- **L3 temporal trend:** compares OLS slopes over short and long windows of recent entries
-- **L4 goal alignment:** `computeGoalAlignment()` — weighted scoring against goals synced from the typed `user_goals` table, with `goal_clarification.js` prompting the user directly when an inferred goal has low confidence
-- **L5 utility score:** `buildUtilityScore()` computes τ* and a bounded utility value from sentiment, trend, goal, and pragmatic signals; `applyEthicalFilter()` overrides the resulting action to prevent clinical/diagnostic response labels and to suppress intervention when entry history is too short or sentiment isn't actually negative
-
----
-
-## 🎚️ Configurable + Adaptive AI Sensitivity (C_fp / C_fn)
-
-Users set asymmetric misclassification costs through a calibration wizard during onboarding (also revisitable from the Privacy Center), which shows the resulting τ* and a worked example of which action it would select before the user commits:
-
-| Setting | C_fp | C_fn | τ* | Effect |
-|---|---|---|---|---|
-| Minimal | 0.6 | 0.4 | 0.60 | Conservative; rarely suggests support |
-| Balanced (default) | 0.4 | 0.6 | 0.40 | Standard intervention threshold |
-| Proactive | 0.25 | 0.75 | 0.25 | Earlier support on negative patterns |
-
-Beyond the initial choice, `preference-learning` reads the user's own feedback history (once at least 10 feedback events exist, over a rolling window of 20) and nudges `cfp_weight`, `cfn_weight`, and the utility weights (`w_task`, `w_safety`, `lambda_autonomy`) within hand-set bounds — repeated negative feedback on `intervene`/`support` actions gradually raises the bar for intervention, and vice versa. This is a bounded heuristic adjustment on top of user-set defaults, not a trained model, and a one-click restore returns to the calibration you chose, after which only newer feedback counts.
-
----
-
-## 🤖 LLM Configuration
-
-| Property | Value |
-|---|---|
-| Model | `openai/gpt-oss-120b` via Groq (override with `GROQ_MODEL`) |
-| Deployment | Supabase Edge Functions (Deno runtime) |
-| Temperature | `0` for moderation and crisis classification, `0.2` for L2/L4 enrichment, `0.3` for entry analysis and writing checks, `0.7` for Nook AI chat, stories and insights |
-| Auth on inference calls | `analyze-journal`, `pragmatic-analysis`, `preference-learning`, `research-metrics`, `privacy-export`, `privacy-delete`, `delete-account`, and `user-history` reject requests without a valid user session (`supabase.auth.getUser()`) |
-
----
-
-## ✅ Automated Testing
-
-A Vitest suite covers the pieces of the framework where a subtle regression would be easy to miss and hard to notice by eye, using mocked Groq responses so it runs deterministically with no live API calls:
-
-```
-✓ tests/edge/crisis_and_consent.test.js               (6 tests)
-✓ tests/edge/functions.test.js                        (21 tests)
-✓ tests/edge/safety_and_reminders.test.js             (4 tests)
-✓ tests/integration/pragmatic_analysis.test.js        (7 tests)
-✓ tests/unit/crisis_data.test.js                      (12 tests)
-✓ tests/unit/crisis_screen.test.js                    (4 tests)
-✓ tests/unit/fixes.test.js                            (7 tests)
-✓ tests/unit/goal_alignment.test.js                   (8 tests)
-✓ tests/unit/hyperbole_guard.test.js                  (6 tests)
-✓ tests/unit/negation.test.js                         (2 tests)
-✓ tests/unit/parity.test.js                           (4 tests)
-✓ tests/unit/shared_modules.test.js                   (3 tests)
-✓ tests/unit/streak.test.js                           (2 tests)
-✓ tests/unit/temporal_pattern.test.js                 (7 tests)
-✓ tests/unit/utility_decomposition.test.js            (7 tests)
-
-Test Files  15 passed (15)
-     Tests  100 passed (100)
-```
-
-Fixtures live in `Frontend/tests/fixtures/groq_responses/`; `tests/support/load_frontend.js` loads the plain-`window`-global frontend modules into Node via `require()`, and `tests/support/setup.js` shims `localStorage` and resets it between tests.
-
-```bash
-cd Frontend
-npm install
-npm test
-```
-
----
-
-## 🧩 Key Design Decisions
-
-| Component | Choice | Rationale |
+| Group | Files | Tests |
 |---|---|---|
-| Client-first computation | All five layers have a local, non-LLM fallback | The app degrades gracefully instead of blocking on network/inference latency |
-| Async enrichment | `pragmatic-analysis` runs as a non-blocking post-save call | L2/L4 refinement doesn't delay the entry save response |
-| Per-user baselining | μ_user computed from the user's own history, shown alongside a fixed reference point rather than replacing it | A "negative" entry is judged against what's normal *for that person*, with a simple constant for orientation |
-| Utility framing for L5 | Cost-asymmetric threshold (τ*) rather than a fixed sentiment cutoff | Lets the user tune how proactively the system offers support, instead of hard-coding one answer |
-| Bounded feedback adjustment over full ML training | `preference-learning` nudges weights within fixed bounds from a rolling feedback window | A transparent, reversible, auditable adjustment rather than an opaque model retrain on a single user's sparse signal |
-| Layered safety checks (client screen → moderation pass → fallback template) | No single point of failure decides whether a reply is safe to show | Client-side crisis screening survives network loss; server-side moderation catches what the lexicon can't |
-| Row-Level Security everywhere | Enforced on every user-scoped table | Per-user data isolation is enforced at the database layer, not just in application code |
+| Unit | 11 | 62 |
+| Edge functions | 3 | 31 |
+| Integration | 1 | 7 |
 
----
+The tests use mocks and fixtures in place of a live database and model. They do not measure how accurate the model or the lexicons are.
 
-## 🔒 Security
+**What was not measured:** sentiment accuracy, risk-detection precision or recall, latency, and effect on users. The preprint reports qualitative observations from limited pilot testing with an early prototype, and states that the framework has not had full empirical validation. The app's model has changed since the preprint was written (from Llama 3.3 70B to gpt-oss-120b in December 2026).
 
-- Row-Level Security is enabled on every user-scoped table, with per-user policies and cascading foreign keys to `auth.users(id)`.
-- Every user-facing edge function validates the caller's Supabase session before touching data or running inference; `send-reminders` requires a cron secret and `unsubscribe` requires a signed token.
-- Data deletion requires a server-side confirmation step (a typed confirmation phrase), not just a client-side button click.
-- The Supabase anon key is a public, RLS-scoped key by design and safe to ship client-side. The Groq key lives only in edge function environments (`supabase secrets set GROQ_API_KEY=...`). `Frontend/env.js` (holding the Supabase URL/anon key) is generated at build time by `generate-env.js` from environment variables and is excluded via `.gitignore`, along with `node_modules/` and `package-lock.json`.
+## 🧰 Tech stack
 
----
-
-## ⚠️ Limitations
-
-- **Preference learning is a heuristic, not model training:** `preference-learning` applies a fixed step (up to ±0.02, halved for some weights) per feedback direction within hand-set bounds, after at least 10 qualifying feedback events. It adapts to the user but does not fit a model to their feedback data in any statistical sense.
-- **The population comparison is a constant, not a measured norm:** `computePopulationDelta()` compares against a hardcoded `{ mean: 50, stdDev: 15 }`, not a value derived from real aggregate user data.
-- **`analyze-journal` accepts unauthenticated requests:** unlike the other edge functions, a request with no Authorization header (or the public anon key) still reaches the LLM, without an associated user for row-level scoping. This is fine for the chat/insights flow as currently wired from an authenticated client, but is worth hardening before treating it as a trust boundary.
-- **Moderation fails closed:** if the moderation call errors, the chat returns a fixed safe template in place of the model reply.
-- **LLM non-determinism:** repeated analysis of the same entry may return slightly different sentiment labels due to temperature.
-- **Lexicon coverage:** hand-curated word sets (sentiment, hyperbole, crisis-phrase) miss domain-specific or culturally nuanced expressions; a distributional lexicon (e.g. NRC Emotion Lexicon) would improve recall.
-- **TTR length sensitivity:** TTR decreases as text length increases; MATTR or MTLD would be more robust for cross-entry vocabulary comparison.
-- **Pragmatic enrichment timing:** the enriched result is written asynchronously — the sentiment page may briefly display local heuristic values before the write completes.
-- **No multi-user validation:** the Research view's metrics are single-user descriptive statistics computed from that user's own feedback, not results from a controlled study with a labelled ground truth across multiple users.
-- **Crisis and hyperbole detection are lexicon-based:** they are a first-pass safety net, not a clinical screening tool, and are not a substitute for professional support — the in-app crisis banner is explicit about this.
-- **Accessibility pass is partial:** focus-trapping, `aria-live` regions, and keyboard operability have been applied to the explanation panel, consent toggles, crisis banner, goal-clarification dialog, and calibration wizard, but not yet to the rest of the app's pages.
-
----
-
-## 🚀 Future Work
-
-- Replace the fixed-weight L3 model with one actually trained (via backpropagation) on labelled longitudinal mood sequences, and/or replace TTR with Moving-Average TTR (MATTR) to control for text length.
-- Fine-tune a smaller classification model (e.g. DistilBERT) on journal-domain data for consistent L1 classification with calibrated probability output.
-- Formal accuracy evaluation against a labelled, multi-user held-out set to complement the current single-user descriptive metrics in the Research view.
-- Replace the fixed-step preference nudging with a proper online-learning method (e.g. contextual bandit) fit across a larger feedback dataset.
-- Require authentication uniformly on `analyze-journal`, matching the other edge functions.
-- Named entity and topic extraction to surface recurring themes across entries in the analytics dashboard.
-- Privacy-preserving personalisation via federated learning and on-device processing.
-- Multi-language support extending the lexicon and prompt pipeline to non-English entries.
-- Extend the accessibility pass already applied to the explanation/consent/calibration surfaces to the remaining pages, and add automated axe-core checks to the test suite.
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
+| Area | Used |
 |---|---|
-| Frontend | HTML, CSS, JavaScript, Quill.js |
-| AI Inference | gpt-oss-120b via Groq API |
-| Backend / API | Deno Edge Functions on Supabase (`analyze-journal`, `pragmatic-analysis`, `preference-learning`, `research-metrics`, `privacy-export`, `privacy-delete`, `user-history`) |
-| Database | Supabase PostgreSQL with RLS on every user-scoped table |
-| Client NLP | Custom lexicons (sentiment, hyperbole, crisis-phrase) + negation detection + `personal_baseline.js` (5-layer framework) |
-| Testing | Vitest (100 unit, integration and edge-function tests) |
-| Visualisation | Chart.js (mood timeline, tone chart, action distribution) |
-| Auth | Supabase Auth (email) with row-level security |
+| Frontend | HTML, CSS, JavaScript, Quill 2, Chart.js 4, jsPDF |
+| Backend | Supabase Edge Functions (Deno, TypeScript) |
+| Data and sign-in | Supabase PostgreSQL and Auth (email or Google) |
+| Model inference | Groq API |
+| Email | Resend (optional reminders) |
+| Testing | Vitest |
 
----
+## 🗂️ Project structure
 
-## ⚙️ Local Setup
+```text
+MindNook-HCJ/
+├── Frontend/
+│   ├── *.html              # one file per page
+│   ├── pages/              # page scripts
+│   ├── *.js, *.css         # shared analysis, safety and UI modules
+│   ├── tests/              # unit, edge and integration tests
+│   └── vercel.json         # security headers
+├── supabase/
+│   ├── functions/          # 10 edge functions and shared code
+│   ├── migrations/         # 27 SQL migrations
+│   └── cron_send_reminders.sql
+├── sentiment_aware_framework.pdf
+└── LICENSE
+```
 
-**Prerequisites:** Supabase account · Groq API key · Supabase CLI (`npm install -g supabase`) · Node.js (for the test suite)
+## 🚀 Getting started
 
-**1. Clone**
+**Prerequisites:** a Supabase project, a Groq API key and Node.js. Running the tests needs Node 22.12 or later in the 22 line, 24, or 26 and above. Python 3 is used below only as a local file server.
+
 ```bash
 git clone https://github.com/yamini-nlp/MindNook-HCJ.git
 cd MindNook-HCJ
+
+npx supabase login
+npx supabase link --project-ref YOUR_PROJECT_REF
+npx supabase db push
+npx supabase secrets set GROQ_API_KEY=YOUR_GROQ_KEY ALLOWED_ORIGINS=http://localhost:5500
+npx supabase functions deploy
 ```
 
-**2. Run migrations**
-
-Apply migrations with the Supabase CLI only:
-
-```bash
-supabase login
-supabase link --project-ref your-project-ref
-supabase db push
-```
-
-Do not run the files by hand or re-run old ones, because older files refer to columns and tables that later files remove. If your database was set up earlier through the SQL Editor, mark those versions as applied with `supabase migration repair --status applied <version>` before the first `db push`.
-
-**3. Deploy edge functions**
-```bash
-supabase login
-supabase link --project-ref your-project-ref
-supabase secrets set GROQ_API_KEY=your_groq_key_here
-supabase secrets set UNSUBSCRIBE_SECRET=a_long_random_string
-supabase secrets set CRON_SECRET=another_long_random_string
-supabase secrets set RESEND_API_KEY=your_resend_key REMINDER_FROM=your_sender_address
-supabase functions deploy analyze-journal
-supabase functions deploy pragmatic-analysis
-supabase functions deploy preference-learning
-supabase functions deploy research-metrics
-supabase functions deploy privacy-export
-supabase functions deploy privacy-delete
-supabase functions deploy user-history
-supabase functions deploy delete-account
-supabase functions deploy send-reminders
-supabase functions deploy unsubscribe
-```
-
-**4. Generate the frontend env file and run locally**
 ```bash
 cd Frontend
-SUPABASE_URL=your_url SUPABASE_ANON_KEY=your_anon_key npm run build
+SUPABASE_URL=YOUR_PROJECT_URL SUPABASE_ANON_KEY=YOUR_ANON_KEY npm run build
 python3 -m http.server 5500
-# or: right-click index.html in VS Code → Open with Live Server
 ```
-Navigate to `http://localhost:5500/index.html`
 
-**5. Run the test suite**
+Open `http://localhost:5500`. Sign-in redirect URLs, and Google sign-in if wanted, are configured in the Supabase dashboard.
+
 ```bash
 cd Frontend
 npm install
 npm test
 ```
 
-**6. Deploy to Vercel**
+### Environment variables
 
-Connect the GitHub repository, set the project root to `Frontend`, and set `SUPABASE_URL` / `SUPABASE_ANON_KEY` as environment variables so `npm run build` can generate `env.js` at deploy time.
+| Variable | Where | Purpose |
+|---|---|---|
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Frontend build | Written to `env.js` |
+| `GROQ_API_KEY` | Function secret | Required for model calls |
+| `ALLOWED_ORIGINS` | Function secret | Comma-separated origins allowed to call the functions |
+| `GROQ_MODEL` | Function secret | Optional model override |
+| `APP_URL` | Function secret | Base URL used in emails |
+| `RESEND_API_KEY`, `REMINDER_FROM` | Function secret | Email reminders |
+| `CRON_SECRET`, `UNSUBSCRIBE_SECRET` | Function secret | Protect the reminder job and unsubscribe links |
 
-> ⚠️ The Supabase anon key is safe to expose client-side (public key); RLS enforces per-user isolation. The Groq key must never appear in frontend source — set it only via `supabase secrets set`.
+For reminders, also edit the placeholders in `supabase/cron_send_reminders.sql` and run it once in your project.
 
----
+## 🔌 API overview
 
-## 📁 Repository Structure
+All functions are under `/functions/v1/`.
 
-```
-MindNook-HCJ/
-├── .gitattributes
-├── LICENSE
-├── README.md
-├── sentiment_aware_framework.pdf      # Published preprint
-│
-├── Frontend/
-│   ├── .gitignore                    # Excludes env.js, node_modules/, package-lock.json
-│   ├── package.json                  # devDependency: vitest ^2.1.4
-│   ├── vitest.config.js              # include: tests/**/*.test.js
-│   ├── generate-env.js               # Writes env.js from SUPABASE_URL / SUPABASE_ANON_KEY at build time
-│   ├── vercel.json
-│   │
-│   ├── index.html · login.html · onboarding.html · dashboard.html
-│   ├── analysis.html · sentiment.html · history.html · vocab.html · canvas.html
-│   ├── nook-ai.html · privacy_center.html · research_insights.html
-│   │
-│   ├── app.js                        # Feature grid + core UI logic
-│   ├── auth.js                       # Supabase auth handling
-│   ├── personal_baseline.js          # Five-layer client NLP module
-│   ├── baseline_constants.js         # Fixed population reference point (mean 50, stdDev 15)
-│   ├── entry_layers.js               # Shared entry analysis for save and edit
-│   ├── utility_decomposition.js      # L5 utility/action-selection math
-│   ├── crisis_screen.js              # Client-side, negation-aware acute-risk phrase detection
-│   ├── crisis_banner.js              # Acute/pattern escalation UI
-│   ├── crisis_resources.json         # Crisis-line data
-│   ├── hyperbole_lexicon.js          # Figurative-language guard
-│   ├── goal_clarification.js         # Low-confidence goal confirmation flow
-│   ├── explanation_panel.js/.css     # Per-response layer-by-layer explanation UI
-│   ├── feedback_controls.js          # Thumbs up/down + adjustment notice
-│   ├── calibration_wizard.js/.css    # τ*/utility-weight calibration UI
-│   ├── sidebar_nav.js/.css           # Shared navigation
-│   ├── shared-components.css · design-tokens.css
-│   ├── a11y_utils.js                 # Shared focus-trap / aria-live helpers
-│   ├── tests/
-│   │   ├── unit/
-│   │   │   ├── crisis_data.test.js                 (12 tests)
-│   │   │   ├── crisis_screen.test.js               (4 tests)
-│   │   │   ├── fixes.test.js                       (7 tests)
-│   │   │   ├── goal_alignment.test.js              (8 tests)
-│   │   │   ├── hyperbole_guard.test.js             (6 tests)
-│   │   │   ├── negation.test.js                    (2 tests)
-│   │   │   ├── parity.test.js                      (4 tests)
-│   │   │   ├── shared_modules.test.js              (3 tests)
-│   │   │   ├── streak.test.js                      (2 tests)
-│   │   │   ├── temporal_pattern.test.js            (7 tests)
-│   │   │   └── utility_decomposition.test.js       (7 tests)
-│   │   ├── edge/
-│   │   │   ├── crisis_and_consent.test.js          (6 tests)
-│   │   │   ├── functions.test.js                   (21 tests)
-│   │   │   └── safety_and_reminders.test.js        (4 tests)
-│   │   ├── integration/
-│   │   │   └── pragmatic_analysis.test.js          (7 tests)
-│   │   ├── support/
-│   │   │   ├── load_frontend.js      # require()s the window-global frontend modules into Node
-│   │   │   └── setup.js              # localStorage shim + per-test reset
-│   │   └── fixtures/groq_responses/
-│   │       ├── catharsis.json
-│   │       ├── distress_call.json
-│   │       ├── hyperbole_minor_inconvenience.json
-│   │       └── toy_validation_example.json
-│   └── images/
-│       ├── mindnook-logo.ico · mindnook.jpeg
-│       └── 2.jpeg · 3.jpeg
-│
-└── supabase/
-    ├── functions/
-    │   ├── analyze-journal/          # mode: analysis / chat / insights
-    │   │   ├── deno.json · index.ts · moderation_prompt.ts
-    │   ├── pragmatic-analysis/       # Groq call (temp 0.2) + JWT check
-    │   │   ├── deno.json · index.ts · handler.ts · core_logic.ts
-    │   │   ├── deno.json · index.ts
-    │   ├── preference-learning/      # Bounded weight nudging (fixed step, up to ±0.02)
-    │   │   ├── deno.json · index.ts
-    │   ├── research-metrics/         # Self-evaluation metrics
-    │   │   ├── deno.json · index.ts
-    │   ├── privacy-export/
-    │   │   ├── deno.json · index.ts
-    │   ├── privacy-delete/           # Confirmation-gated deletion
-    │   │   ├── deno.json · index.ts
-    │   └── user-history/
-    │       ├── deno.json · index.ts
-    │
-    └── migrations/                   # apply with supabase db push
-        ├── Journal entries table.sql
-        ├── Add Layered JSONB Fields with GIN Indexes.sql
-        ├── Add sentiment and preference fields.sql
-        ├── RLS Policies.sql
-        ├── user_preferences.sql
-        ├── goal_typing.sql            # user_goals table (explicit/implicit/meta)
-        ├── layer3_lstm.sql            # user_temporal_state (unused legacy trend state)
-        ├── layer5_utility.sql         # w_task/w_safety/lambda_autonomy columns
-        ├── crisis_escalation.sql      # escalation events
-        ├── hyperbole_detection.sql    # hyperbole flag/score columns
-        ├── moderation_events.sql
-        ├── explanation_feedback.sql
-        ├── privacy_consent.sql        # user_consent_scopes table
-        ├── preference_learning.sql    # action_feedback table
-        ├── history_metadata.sql       # metadata column + get_user_history() function
-        └── research_metrics_indexes.sql
-```
+| Function | Purpose | Access |
+|---|---|---|
+| `analyze-journal` | Entry analysis, chat, story, writing help, insights (selected by `mode`) | User session |
+| `pragmatic-analysis` | Layer 2 and 4 enrichment, goal confirmation | User session |
+| `preference-learning` | Adjusts weights from feedback | User session |
+| `user-history` | Returns the user's entries | User session |
+| `privacy-export`, `privacy-delete`, `delete-account` | Data rights | User session; deletion needs a typed phrase |
+| `research-metrics` | Feedback-based statistics (no page calls it at present) | User session |
+| `send-reminders` | Scheduled email | Cron secret |
+| `unsubscribe` | Turns reminders off | Signed token |
 
----
+<a id="limitations"></a>
 
-## 📜 License
+## ⚠️ Limitations
 
-Released under the [Creative Commons Attribution 4.0 International (CC BY 4.0)](LICENSE) license.
+- **No accuracy evaluation.** Model outputs, lexicons and thresholds have not been validated against labelled data.
+- **Risk detection can miss or over-flag.** Neither the phrase lists nor the model classifier is a substitute for a person or a crisis service.
+- **Entries leave the device.** Text is stored in Supabase and sent to Groq for processing. It is not end-to-end encrypted.
+- **Moderation covers chat replies only.** Generated stories, writing suggestions and insights are not passed through it.
+- **Long entries are cut for analysis.** Entry analysis reads the first 2,000 characters and enrichment the first 1,000.
+- **Mostly English.** The local word lists are written for English.
+- **Lexical diversity depends on length.** The type-token ratio tends to fall as entries get longer.
+- **Some tests attempt a network call.** A few edge-function tests try to reach the Groq API instead of a mock, though they pass without a connection.
+- **Accessibility is partial** and has not been audited.
+
+## 🧭 Roadmap
+
+- Evaluate sentiment, pragmatic and risk classification on a labelled test set.
+- Run the controlled comparison proposed in the preprint, with appropriate consent and ethics review.
+- Replace the type-token ratio with a length-robust measure.
+- Extend moderation to all generated text and mock every network call in tests.
+- Audit accessibility across all pages.
 
 ---
 
 <div align="center">
 
-*Built by [Yamini G](https://github.com/yamini-nlp)*
+Built by **Gabu Sai Yamini Devi** · [GitHub](https://github.com/yamini-nlp)
+
+Licensed under [CC BY 4.0](LICENSE)
 
 </div>
