@@ -51,32 +51,13 @@ function renderDailyPrompt(){
 }
 renderDailyPrompt();
 
-const REMINDER_DAYS={'Daily':'Every day','Several times a week':'Mon · Wed · Fri','Weekly':'Sunday'};
-const REMINDER_TIMES={'Morning':'8:00 AM','Afternoon':'2:00 PM','Night':'9:00 PM','Late Night':'11:00 PM'};
-
-function reminderRow(label,value){
-  const row=window.mnEl('div','reminder-row');
-  row.append(window.mnEl('div','rr-text',label),window.mnEl('div','rr-time',value));
-  return row;
-}
-
-async function renderReminders(userId){
-  const list=document.getElementById('reminderList');
-  const{data,error}=await sb.from('user_preferences').select('*').eq('user_id',userId).maybeSingle();
-  if(error){list.replaceChildren(window.mnEl('div','rr-text','Could not load reminders.'));return;}
-  if(data?.feature_settings?.reminders===false){list.replaceChildren(window.mnEl('div','rr-text','Reminders are turned off.'));return;}
-  const days=REMINDER_DAYS[data?.journaling_frequency];
-  if(!days){list.replaceChildren(window.mnEl('div','rr-text','No reminder schedule set.'));return;}
-  const time=REMINDER_TIMES[data.preferred_time]||REMINDER_TIMES.Night;
-  list.replaceChildren(
-    reminderRow(days,time),
-    reminderRow('Email',data.email_reminders?'On':'Off')
-  );
+async function syncTimezone(userId){
   const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if(timezone&&data.timezone!==timezone){
-    const{error:zoneError}=await sb.from('user_preferences').update({timezone}).eq('user_id',userId);
-    if(zoneError)console.warn('Could not save your time zone:',zoneError.message);
-  }
+  if(!timezone)return;
+  const{data,error}=await sb.from('user_preferences').select('timezone').eq('user_id',userId).maybeSingle();
+  if(error||!data||data.timezone===timezone)return;
+  const{error:zoneError}=await sb.from('user_preferences').update({timezone}).eq('user_id',userId);
+  if(zoneError)console.warn('Could not save your time zone:',zoneError.message);
 }
 
 function setBar(id,pct){setTimeout(()=>{const el=document.getElementById(id);if(el)el.style.width=Math.min(100,Math.max(0,pct))+'%';},600);}
@@ -244,6 +225,48 @@ function switchTab(el,tab){
   drawChart(data,labels);
 }
 
+function showRecommendationNote(text){
+  document.getElementById('recommendationList').replaceChildren(window.mnEl('div','rec-card rec-note',text));
+}
+
+function renderRecommendations(cards){
+  document.getElementById('recommendationList').replaceChildren(...cards.map(c=>{
+    const card=window.mnEl('div','rec-card');
+    card.append(window.mnEl('div','rec-tag',c.tag),window.mnEl('div','',c.text),window.mnEl('div','rec-why',c.footer));
+    return card;
+  }));
+}
+
+async function fetchRecommendations(entries,totalCount){
+  const consent=await window.mnGetConsent();
+  if(!consent.ai_full_history){
+    showRecommendationNote('Recommendations are off because Nook AI cannot read your journal history. You can change this in the Privacy Center.');
+    return;
+  }
+  const latestEdit=entries.reduce((latest,e)=>(e.metadata?.edited_at||'')>latest?e.metadata.edited_at:latest,'');
+  const cacheKey=`${totalCount}:${entries[0].id}:${latestEdit}`;
+  let cached=null;
+  try{cached=JSON.parse(mnStore.getItem('mindnook_recommendations_cache')||'null');}catch(e){}
+  if(cached&&cached.key===cacheKey){renderRecommendations(cached.cards);return;}
+  try{
+    const token=await window.mnAccessToken();
+    if(!token)throw new Error('no_session');
+    const res=await fetch(`${window._env.SUPABASE_URL}/functions/v1/analyze-journal`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},
+      body:JSON.stringify({mode:'insights'})
+    });
+    if(!res.ok)throw new Error('recommendations_failed');
+    const{aiCards}=await res.json();
+    if(!aiCards?.length)throw new Error('recommendations_empty');
+    mnStore.setItem('mindnook_recommendations_cache',JSON.stringify({key:cacheKey,cards:aiCards}));
+    renderRecommendations(aiCards);
+  }catch(e){
+    console.warn('Recommendations failed',e);
+    showRecommendationNote('Recommendations are unavailable right now. Please try again later.');
+  }
+}
+
 function renderWeeklyMood(week){
   const rated=week.filter(e=>e.sentiment);
   const summaryEl=document.getElementById('weeklySummary');
@@ -296,7 +319,7 @@ async function initDashboard(){
   if(window.MindNookBaseline){
     await window.MindNookBaseline.syncGoalsFromSupabase(sb,user.id);
   }
-  renderReminders(user.id).catch(e=>console.warn('Could not load reminders:',e));
+  syncTimezone(user.id).catch(e=>console.warn('Could not save your time zone:',e));
 
   const{data:entries,error}=await sb.from('journal_entries').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(50);
   if(error){console.error(error);document.getElementById('bannerText').textContent='Could not load your entries. Please refresh and try again.';return;}
@@ -383,6 +406,8 @@ async function initDashboard(){
   const features=await window.mnGetFeatures();
   if(!features.weekly_summary)window.mnMarkFeatureOff(document.getElementById('weeklySummary').parentElement,'Weekly emotional summaries');
   if(!features.mood_tracking)window.mnMarkFeatureOff(document.getElementById('moodChart').closest('.panel'),'Longitudinal mood tracking');
+  if(features.recommendations)fetchRecommendations(allEntries,trueTotal);
+  else window.mnMarkFeatureOff(document.getElementById('recommendationSection'),'Nook AI recommendations');
 }
 if(window.__authReady){initDashboard();}
 window.addEventListener('auth-ready',initDashboard);
