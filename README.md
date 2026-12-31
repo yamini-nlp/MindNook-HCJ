@@ -24,17 +24,17 @@ All screenshots use made-up entries.
 
 | Journal | Sentiment analysis |
 |---|---|
-| ![Journal editor with a sample entry](docs/screenshots/journal.png) | ![Mood result and tone breakdown for an entry](docs/screenshots/sentiment.png) |
+| ![Journal editor with a sample entry](docs/journal.png) | ![Mood result and tone breakdown for an entry](docs/sentiment.png) |
 | Writing an entry | Mood, word counts and a generated story |
 
 | Insights | Nook AI |
 |---|---|
-| ![Mood timeline and growth metrics](docs/screenshots/insights.png) | ![Chat with the reflective companion](docs/screenshots/nook-ai.png) |
+| ![Mood timeline and growth metrics](docs/insights.png) | ![Chat with the reflective companion](docs/nook-ai.png) |
 | Mood and writing trends | A reflective chat about recent entries |
 
 | Vocabulary analysis | Privacy Center |
 |---|---|
-| ![Grammar and word-choice suggestions](docs/screenshots/vocabulary.png) | ![Consent switches and data controls](docs/screenshots/privacy.png) |
+| ![Grammar and word-choice suggestions](docs/vocabulary.png) | ![Consent switches and data controls](docs/privacy.png) |
 | Writing suggestions | Consent settings |
 
 ## 🌱 Motivation
